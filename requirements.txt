@@ -1,0 +1,6 @@
+mujoco==3.16.0
+mujoco-menagerie
+numpy
+scipy
+osqp
+PyYAML
