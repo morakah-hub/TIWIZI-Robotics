@@ -1,0 +1,28 @@
+# Robotics Lab v0.1 default configuration.
+
+environment: table          # environments/<name>.xml: table | empty | obstacles
+
+task:
+  type: joint_target
+  move_time: 3.0            # seconds per minimum-jerk move
+  hold_time: 1.0            # seconds to hold each waypoint
+  loop: true
+  # Arm joint angles in radians (joint1..joint7). All within Panda limits and
+  # collision-free above the table (checked by tests/test_simulation.py).
+  waypoints:
+    home:  [0.0, 0.0, 0.0, -1.57079, 0.0, 1.57079, -0.7853]
+    left:  [0.7, 0.2, 0.0, -2.0, 0.0, 2.2, 1.2]
+    right: [-0.7, 0.3, 0.0, -1.8, 0.0, 2.1, 0.4]
+
+controller:
+  type: joint_pid
+  kp: 0.5                   # outer-loop gains on top of the Menagerie position servos
+  ki: 5.0
+  kd: 0.0
+  velocity_feedforward: 0.1 # cancels servo damping lag (Panda kd/kp = 0.1)
+  integral_limit: 0.05      # max setpoint offset from the integral term (rad)
+
+gripper: 255                # 0 = closed, 255 = open
+
+viewer:
+  realtime: true

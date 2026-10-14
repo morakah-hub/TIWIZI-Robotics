@@ -1,0 +1,154 @@
+"""MuJoCo model assembly and physics stepping.
+
+The engine composes an environment MJCF (environments/*.xml) with a robot spec
+by attaching the robot at the environment's "robot_mount" site. All motion is
+produced by mj_step from actuator commands; joint positions are only written
+once, in reset(), to set the initial state.
+"""
+
+from pathlib import Path
+
+import mujoco
+import numpy as np
+
+from robots.panda import Panda
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+ENVIRONMENTS_DIR = PROJECT_ROOT / "environments"
+MOUNT_SITE = "robot_mount"
+TARGET_BODY = "target"
+
+
+def environment_path(name: str) -> Path:
+    path = ENVIRONMENTS_DIR / f"{name}.xml"
+    if not path.is_file():
+        available = sorted(p.stem for p in ENVIRONMENTS_DIR.glob("*.xml"))
+        raise FileNotFoundError(f"Unknown environment '{name}'. Available: {available}")
+    return path
+
+
+def build_spec(environment: str, robot: Panda) -> mujoco.MjSpec:
+    """Return an MjSpec containing the environment with the robot attached."""
+    env = mujoco.MjSpec.from_file(str(environment_path(environment)))
+    mount = env.site(MOUNT_SITE)
+    if mount is None:
+        raise ValueError(f"Environment '{environment}' has no '{MOUNT_SITE}' site")
+
+    frame = env.worldbody.add_frame(pos=mount.pos, quat=mount.quat)
+    robot_spec = robot.load_spec()
+    frame.attach_body(robot_spec.body(robot.base_body), "", "")
+
+    # The robot base rests on its mount surface; ignore that contact.
+    table = env.body("table")
+    if table is not None:
+        env.add_exclude(bodyname1=robot.base_body, bodyname2="table")
+    return env
+
+
+class SimulationEngine:
+    """Owns MjModel/MjData and exposes robot-level state and actuation."""
+
+    def __init__(self, environment: str = "table", robot: Panda | None = None):
+        self.robot = robot or Panda()
+        self.environment = environment
+        self.spec = build_spec(environment, self.robot)
+        self.model = self.spec.compile()
+        self.data = mujoco.MjData(self.model)
+
+        m = self.model
+        self.arm_qpos_adr = np.array(
+            [m.jnt_qposadr[m.joint(j).id] for j in self.robot.arm_joints]
+        )
+        self.arm_dof_adr = np.array(
+            [m.jnt_dofadr[m.joint(j).id] for j in self.robot.arm_joints]
+        )
+        self.arm_actuator_ids = np.array(
+            [m.actuator(a).id for a in self.robot.arm_actuators]
+        )
+        self.gripper_actuator_id = m.actuator(self.robot.gripper_actuator).id
+        self.ee_site_id = m.site(self.robot.ee_site).id
+        self.joint_limits = np.array(
+            [m.jnt_range[m.joint(j).id] for j in self.robot.arm_joints]
+        )
+        self.ctrl_limits = m.actuator_ctrlrange[self.arm_actuator_ids].copy()
+
+        target_id = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, TARGET_BODY)
+        self.target_mocap_id = m.body_mocapid[target_id] if target_id >= 0 else -1
+
+        self.reset()
+
+    @property
+    def dt(self) -> float:
+        return self.model.opt.timestep
+
+    @property
+    def time(self) -> float:
+        return self.data.time
+
+    def reset(self, arm_qpos: np.ndarray | None = None) -> None:
+        """Reset to the Menagerie home keyframe (optionally overriding arm joints)."""
+        key = self.model.key("home").id
+        mujoco.mj_resetDataKeyframe(self.model, self.data, key)
+        if arm_qpos is not None:
+            self.data.qpos[self.arm_qpos_adr] = arm_qpos
+            self.data.ctrl[self.arm_actuator_ids] = arm_qpos
+        mujoco.mj_forward(self.model, self.data)
+
+    def arm_qpos(self) -> np.ndarray:
+        return self.data.qpos[self.arm_qpos_adr].copy()
+
+    def arm_qvel(self) -> np.ndarray:
+        return self.data.qvel[self.arm_dof_adr].copy()
+
+    def ee_position(self) -> np.ndarray:
+        return self.data.site_xpos[self.ee_site_id].copy()
+
+    def set_arm_command(self, ctrl: np.ndarray) -> None:
+        """Send position-servo setpoints to the 7 arm actuators (clipped to ctrlrange)."""
+        lo, hi = self.ctrl_limits[:, 0], self.ctrl_limits[:, 1]
+        self.data.ctrl[self.arm_actuator_ids] = np.clip(ctrl, lo, hi)
+
+    def set_gripper(self, value: float) -> None:
+        self.data.ctrl[self.gripper_actuator_id] = value
+
+    def set_target_marker(self, position: np.ndarray) -> None:
+        if self.target_mocap_id >= 0:
+            self.data.mocap_pos[self.target_mocap_id] = position
+
+    def forward(self) -> None:
+        """Recompute derived quantities (poses, contacts) without advancing time."""
+        mujoco.mj_forward(self.model, self.data)
+
+    def step(self, nstep: int = 1) -> None:
+        mujoco.mj_step(self.model, self.data, nstep)
+
+    def forward_kinematics(self, arm_qpos: np.ndarray) -> np.ndarray:
+        """End-effector position for a joint configuration, without touching the live state."""
+        scratch = mujoco.MjData(self.model)
+        scratch.qpos[:] = self.data.qpos
+        scratch.qpos[self.arm_qpos_adr] = arm_qpos
+        mujoco.mj_kinematics(self.model, scratch)
+        return scratch.site_xpos[self.ee_site_id].copy()
+
+    def robot_contacts(self) -> list[tuple[str, str]]:
+        """Active contacts involving at least one robot geom, as (body1, body2) name pairs."""
+        m, d = self.model, self.data
+        robot_bodies = set(self._robot_body_ids())
+        pairs = []
+        for c in d.contact[: d.ncon]:
+            b1, b2 = m.geom_bodyid[c.geom1], m.geom_bodyid[c.geom2]
+            if b1 in robot_bodies or b2 in robot_bodies:
+                pairs.append((m.body(b1).name, m.body(b2).name))
+        return pairs
+
+    def _robot_body_ids(self) -> list[int]:
+        m = self.model
+        base = m.body(self.robot.base_body).id
+        return [b for b in range(m.nbody) if b == base or self._is_descendant(b, base)]
+
+    def _is_descendant(self, body: int, ancestor: int) -> bool:
+        while body != 0:
+            body = self.model.body_parentid[body]
+            if body == ancestor:
+                return True
+        return False

@@ -6,3 +6,4 @@ __pycache__/
 .vscode/
 logs/
 results/
+MUJOCO_LOG.TXT

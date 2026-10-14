@@ -1,0 +1,26 @@
+"""Controller interface.
+
+A controller maps a reference (desired joint positions/velocities) and the
+measured robot state to actuator commands. It never writes simulation state.
+"""
+
+from abc import ABC, abstractmethod
+
+import numpy as np
+
+
+class Controller(ABC):
+    @abstractmethod
+    def reset(self) -> None:
+        """Clear internal state (integrators, filters)."""
+
+    @abstractmethod
+    def compute(
+        self,
+        q: np.ndarray,
+        qd: np.ndarray,
+        q_ref: np.ndarray,
+        qd_ref: np.ndarray,
+        dt: float,
+    ) -> np.ndarray:
+        """Return actuator commands for the arm given measured and reference state."""

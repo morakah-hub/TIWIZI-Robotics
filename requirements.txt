@@ -1,6 +1,9 @@
+# Python 3.13. Versions verified on Windows 11 (2026-10-14).
+# The Franka Panda model is vendored from the official MuJoCo Menagerie GitHub
+# repository in robots/models/franka_emika_panda (see SOURCE.txt), not installed via pip.
 mujoco==3.16.0
-mujoco-menagerie
-numpy
-scipy
-osqp
-PyYAML
+numpy==2.5.4
+scipy==1.18.1
+osqp==1.1.3
+PyYAML==6.0.3
+pytest==9.1.1
