@@ -27,7 +27,9 @@ from controllers.prediction import MuJoCoPredictionModel
 from controllers.torque_mpc import TorqueMPCController, TorqueMPCWeights
 from robots.panda import Panda
 from simulation.engine import PROJECT_ROOT, SimulationEngine
+from simulation.kinematics import ArmKinematics
 from tasks.joint_target import JointTargetTask
+from tasks.reach import CartesianReachTask
 
 DEFAULT_CONFIG = PROJECT_ROOT / "configs" / "default.yaml"
 
@@ -55,9 +57,27 @@ def control_substeps(rate_hz: float, engine: SimulationEngine) -> int:
     return int(round(substeps))
 
 
+def _merge(base: dict, override: dict) -> dict:
+    out = dict(base)
+    for k, v in override.items():
+        out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
 def load_config(path: str | Path | None = None) -> dict:
-    with open(path or DEFAULT_CONFIG, encoding="utf-8") as f:
-        return yaml.safe_load(f)
+    """Load a YAML config. `extends: <file>` (relative to the config) merges it over that base;
+    the `task` section is replaced as a whole, not merged."""
+    path = Path(path or DEFAULT_CONFIG)
+    with open(path, encoding="utf-8") as f:
+        cfg = yaml.safe_load(f)
+    base_name = cfg.pop("extends", None)
+    if base_name:
+        base = load_config(path.parent / base_name)
+        task = cfg.pop("task", None)
+        cfg = _merge(base, cfg)
+        if task is not None:
+            cfg["task"] = task
+    return cfg
 
 
 def build_pid(ctrl_cfg: dict, engine: SimulationEngine) -> JointPIDController:
@@ -175,23 +195,17 @@ class SimulationRunner:
         actuation = CONTROLLER_ACTUATION[controller_kind(config["controller"])]
         self.engine = SimulationEngine(config.get("environment", "table"), Panda(actuation=actuation))
 
-        task_cfg = config["task"]
-        waypoints = task_cfg["waypoints"]
-        self.waypoint_names = list(waypoints)
-        self.task = JointTargetTask(
-            list(waypoints.values()),
-            move_time=task_cfg.get("move_time", 3.0),
-            hold_time=task_cfg.get("hold_time", 1.0),
-            joint_limits=self.engine.joint_limits,
-            loop=task_cfg.get("loop", True),
-        )
+        self.task = self._build_task(config["task"])
 
         self.controller = build_controller(config["controller"], self.engine, self._reference_preview)
 
-        # Cartesian position of each waypoint, shown by the target marker.
+        # Cartesian goal of each waypoint, shown by the target marker.
         self.waypoint_ee = np.array(
             [self.engine.forward_kinematics(q) for q in self.task.waypoints]
         )
+        for i, target in enumerate(getattr(self.task, "waypoint_targets", [])):
+            if target is not None:
+                self.waypoint_ee[i] = target
         self.reset()
 
     def reset(self) -> None:
@@ -200,6 +214,41 @@ class SimulationRunner:
         self.controller.reset()
         self.engine.set_target_marker(self.waypoint_ee[0])
         self.engine.forward()
+
+    def _build_task(self, task_cfg: dict):
+        kind = task_cfg.get("type", "joint_target")
+        move_time, hold_time = task_cfg.get("move_time", 3.0), task_cfg.get("hold_time", 1.0)
+        if kind == "joint_target":
+            waypoints = task_cfg["waypoints"]
+            self.waypoint_names = list(waypoints)
+            return JointTargetTask(
+                list(waypoints.values()),
+                move_time=move_time,
+                hold_time=hold_time,
+                joint_limits=self.engine.joint_limits,
+                loop=task_cfg.get("loop", True),
+            )
+        if kind == "cartesian_reach":
+            ik_cfg = task_cfg.get("ik", {})
+            self.kinematics = ArmKinematics(
+                self.engine,
+                limit_margin=ik_cfg.get("joint_limit_margin", 0.05),
+                damping=ik_cfg.get("damping", 0.05),
+            )
+            tol = ik_cfg.get("tolerance", 1e-4)
+            targets = [(t["name"], t["position"]) for t in task_cfg["targets"]]
+            start = np.asarray(task_cfg.get("start", self.engine.robot.home_qpos), dtype=float)
+            task = CartesianReachTask(
+                targets,
+                start,
+                plan=lambda pos, q_from: self.kinematics.plan_target(pos, q_from, tol),
+                move_time=move_time,
+                hold_time=hold_time,
+                joint_limits=self.engine.joint_limits,
+            )
+            self.waypoint_names = ["start"] + [p.name for p in task.reachable]
+            return task
+        raise ValueError(f"Unknown task type '{kind}'. Use joint_target or cartesian_reach")
 
     def _reference_preview(self, t: float) -> tuple[np.ndarray, np.ndarray]:
         ref = self.task.reference(t)

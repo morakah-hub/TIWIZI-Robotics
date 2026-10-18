@@ -1,0 +1,140 @@
+"""Arm kinematics on private scratch data: FK, Jacobian, IK and collision checks.
+
+Inverse kinematics (position only, 3D) uses damped least squares on MuJoCo's
+site Jacobian J (3 x 7):
+
+    dq = J^T (J J^T + lambda^2 I)^-1 e  +  k_null (I - J^+ J) (q_rest - q)
+
+with e the end-effector position error. The step is limited, q is clamped to
+the joint limits minus a margin after every step (joint-limit aware), and the
+null-space term pulls the redundant 4 DOF towards a rest posture, away from the
+limits. The end-effector orientation is left free.
+
+A target is accepted only if IK converges (error < tol) and the robot is
+collision-free at the solution and along the straight joint-space path from
+the previous configuration (checked at sampled points). This is collision
+*checking*, not planning: a target behind an obstacle is rejected rather than
+reached by going around it.
+
+Nothing here writes the live simulation state.
+"""
+
+from dataclasses import dataclass
+
+import mujoco
+import numpy as np
+
+from simulation.engine import SimulationEngine
+
+
+@dataclass
+class IKResult:
+    q: np.ndarray
+    success: bool
+    error: float           # final end-effector position error (m)
+    iterations: int
+    reason: str = ""
+
+
+class ArmKinematics:
+    def __init__(
+        self,
+        engine: SimulationEngine,
+        q_rest: np.ndarray | None = None,
+        limit_margin: float = 0.05,
+        damping: float = 0.05,
+        max_step: float = 0.2,
+        null_gain: float = 0.1,
+    ):
+        self.engine = engine
+        self.model = engine.model
+        self.scratch = mujoco.MjData(engine.model)
+        self.qpos_adr, self.dof_adr = engine.arm_qpos_adr, engine.arm_dof_adr
+        self.site_id = engine.ee_site_id
+        lo, hi = engine.joint_limits[:, 0], engine.joint_limits[:, 1]
+        self.q_min, self.q_max = lo + limit_margin, hi - limit_margin
+        self.q_rest = np.asarray(engine.robot.home_qpos if q_rest is None else q_rest, dtype=float)
+        self.damping = damping
+        self.max_step = max_step
+        self.null_gain = null_gain
+        self._robot_bodies = set(engine._robot_body_ids())
+        self._jacp = np.zeros((3, self.model.nv))
+
+    def _set(self, q: np.ndarray) -> None:
+        s = self.scratch
+        s.qpos[:] = self.engine.data.qpos  # fingers etc. from the live state (read only)
+        s.qpos[self.qpos_adr] = q
+
+    def fk(self, q: np.ndarray) -> np.ndarray:
+        self._set(q)
+        mujoco.mj_kinematics(self.model, self.scratch)
+        return self.scratch.site_xpos[self.site_id].copy()
+
+    def jacobian(self, q: np.ndarray) -> np.ndarray:
+        """3 x 7 positional Jacobian of the end-effector site w.r.t. the arm joints."""
+        self._set(q)
+        mujoco.mj_kinematics(self.model, self.scratch)
+        mujoco.mj_comPos(self.model, self.scratch)
+        mujoco.mj_jacSite(self.model, self.scratch, self._jacp, None, self.site_id)
+        return self._jacp[:, self.dof_adr].copy()
+
+    def contacts(self, q: np.ndarray) -> list[tuple[str, str]]:
+        """Contacts involving the robot at configuration q (environment and self-collision)."""
+        self._set(q)
+        mujoco.mj_forward(self.model, self.scratch)
+        m, d = self.model, self.scratch
+        pairs = []
+        for c in d.contact[: d.ncon]:
+            b1, b2 = m.geom_bodyid[c.geom1], m.geom_bodyid[c.geom2]
+            if b1 in self._robot_bodies or b2 in self._robot_bodies:
+                pairs.append((m.body(b1).name, m.body(b2).name))
+        return pairs
+
+    def path_contacts(self, q0: np.ndarray, q1: np.ndarray, samples: int = 25) -> list[tuple[str, str]]:
+        """First contacts found along the straight joint-space path q0 -> q1 (empty if free)."""
+        for s in np.linspace(0.0, 1.0, samples):
+            found = self.contacts(q0 + s * (q1 - q0))
+            if found:
+                return found
+        return []
+
+    def solve_ik(self, target: np.ndarray, seed: np.ndarray, tol: float = 1e-4, max_iter: int = 300) -> IKResult:
+        target = np.asarray(target, dtype=float)
+        q = np.clip(np.asarray(seed, dtype=float), self.q_min, self.q_max)
+        lam2 = self.damping**2
+        err = np.inf
+        for it in range(1, max_iter + 1):
+            e = target - self.fk(q)
+            err = float(np.linalg.norm(e))
+            if err < tol:
+                return IKResult(q, True, err, it)
+            J = self.jacobian(q)
+            JJt = J @ J.T
+            dq = J.T @ np.linalg.solve(JJt + lam2 * np.eye(3), e)
+            J_pinv = J.T @ np.linalg.inv(JJt + 1e-9 * np.eye(3))
+            dq += self.null_gain * (np.eye(len(q)) - J_pinv @ J) @ (self.q_rest - q)
+            step = np.abs(dq).max()
+            if step > self.max_step:
+                dq *= self.max_step / step
+            q = np.clip(q + dq, self.q_min, self.q_max)
+        return IKResult(q, False, err, max_iter, f"IK did not converge (closest {1e3 * err:.1f} mm)")
+
+    def plan_target(self, target: np.ndarray, q_from: np.ndarray, tol: float = 1e-4) -> IKResult:
+        """IK (seeded from q_from, then from the rest posture) plus collision checks."""
+        best = None
+        for seed in (q_from, self.q_rest):
+            res = self.solve_ik(target, seed, tol)
+            if best is None or res.error < best.error:
+                best = res
+            if res.success:
+                break
+        if not best.success:
+            best.reason = best.reason or "unreachable"
+            return best
+        hit = self.contacts(best.q)
+        if hit:
+            return IKResult(best.q, False, best.error, best.iterations, f"collision at goal: {hit[0][0]}-{hit[0][1]}")
+        hit = self.path_contacts(q_from, best.q)
+        if hit:
+            return IKResult(best.q, False, best.error, best.iterations, f"collision on path: {hit[0][0]}-{hit[0][1]}")
+        return best

@@ -11,6 +11,7 @@ import argparse
 import numpy as np
 
 from controllers.mpc import JointMPCController
+from tasks.reach import CartesianReachTask
 from controllers.torque_mpc import TorqueMPCController
 from simulation.runner import SimulationRunner, load_config
 
@@ -28,6 +29,14 @@ def main() -> None:
         help="Override controller: pid/mpc use position servos, ctc/torque_mpc use torque motors",
     )
     parser.add_argument("--control-rate", type=float, default=None, help="MPC update rate in Hz (e.g. 50 or 100)")
+    parser.add_argument(
+        "--target",
+        nargs=3,
+        type=float,
+        action="append",
+        metavar=("X", "Y", "Z"),
+        help="Reach this end-effector position in metres (repeatable; replaces the configured task)",
+    )
     args = parser.parse_args()
 
     config = load_config(args.config)
@@ -36,6 +45,13 @@ def main() -> None:
     if args.controller:
         config["controller"]["type"] = {"pid": "joint_pid", "mpc": "joint_mpc", "ctc": "torque_ctc",
                                         "torque_mpc": "torque_mpc"}[args.controller]
+    if args.target:
+        reach = config["task"] if config["task"].get("type") == "cartesian_reach" else {"move_time": 3.0, "hold_time": 1.0}
+        config["task"] = {
+            **reach,
+            "type": "cartesian_reach",
+            "targets": [{"name": f"target{i + 1}", "position": t} for i, t in enumerate(args.target)],
+        }
     if args.control_rate:
         section = "torque_mpc" if config["controller"]["type"] == "torque_mpc" else "mpc"
         config["controller"].setdefault(section, {})["control_rate_hz"] = args.control_rate
@@ -46,6 +62,11 @@ def main() -> None:
         f"nu={engine.model.nu}, dt={engine.dt}s, waypoints={runner.waypoint_names}"
     )
     print(f"Controller: {type(runner.controller).__name__} ({engine.robot.actuation} actuators)")
+    if isinstance(runner.task, CartesianReachTask):
+        for p in runner.task.plans:
+            pos = np.round(p.position, 3).tolist()
+            status = "reachable" if p.reachable else f"REJECTED ({p.reason})"
+            print(f"  target {p.name} {pos}: {status}")
 
     if not args.headless:
         print("Opening MuJoCo viewer. Close the window to exit.")
@@ -60,6 +81,10 @@ def main() -> None:
     print(f"Final arm qpos: {np.round(engine.arm_qpos(), 4).tolist()}")
     print(f"Final end-effector position: {np.round(engine.ee_position(), 4).tolist()}")
     print(f"Robot contacts at end: {engine.robot_contacts() or 'none'}")
+    if isinstance(runner.task, CartesianReachTask):
+        for p in runner.task.reachable:
+            ee = log["ee"][np.searchsorted(log["time"], runner.task.hold_end_time(p)) - 1]
+            print(f"  {p.name}: end-effector error at end of hold {1e3 * np.linalg.norm(ee - p.position):.2f} mm")
     if isinstance(runner.controller, (JointMPCController, TorqueMPCController)):
         stats = runner.controller.stats.summary(runner.controller.control_period)
         print("MPC: " + ", ".join(f"{k}={v:.3g}" if isinstance(v, float) else f"{k}={v}" for k, v in stats.items()))
