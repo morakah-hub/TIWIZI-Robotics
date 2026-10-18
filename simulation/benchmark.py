@@ -17,10 +17,11 @@ import numpy as np
 import osqp
 import yaml
 
+from controllers.dynamics import ArmInverseDynamics
 from controllers.mpc import JointMPCController
 from controllers.torque_mpc import TorqueMPCController
 from simulation.engine import PROJECT_ROOT
-from simulation.kinematics import ArmKinematics
+from simulation.kinematics import ArmKinematics, rotation_angle
 from simulation.runner import SimulationRunner, load_config
 from tasks.reach import CartesianReachTask
 
@@ -47,6 +48,7 @@ def scenario_config(base: dict, bench: dict, controller: str, scenario: str) -> 
             "hold_time": sc["hold_time"],
             "targets": sc["targets"],
             "ik": sc.get("ik", {}),
+            "trajectory": sc.get("trajectory"),
         }
     else:
         cfg["task"] = {
@@ -55,10 +57,13 @@ def scenario_config(base: dict, bench: dict, controller: str, scenario: str) -> 
             "hold_time": sc["hold_time"],
             "loop": True,
             "waypoints": sc["waypoints"],
+            "trajectory": sc.get("trajectory"),
         }
     cfg["controller"] = deep_merge(base["controller"], bench["controllers"][controller])
     if "controller_model" in sc:
         cfg["controller_model"] = sc["controller_model"]
+    if "sensor_noise" in sc:
+        cfg["sensor_noise"] = sc["sensor_noise"]
     return cfg
 
 
@@ -96,6 +101,14 @@ def settling_times(t: np.ndarray, err: np.ndarray, events: list[tuple[float, flo
     return out
 
 
+def longest_run(mask: np.ndarray) -> int:
+    """Length of the longest run of consecutive True values."""
+    if not mask.any():
+        return 0
+    edges = np.diff(np.r_[0, mask.astype(int), 0])
+    return int(np.max(np.nonzero(edges == -1)[0] - np.nonzero(edges == 1)[0]))
+
+
 def run_case(cfg: dict, scenario: dict, tol: float) -> tuple[dict, dict]:
     runner = SimulationRunner(cfg)
     engine, task = runner.engine, runner.task
@@ -120,6 +133,7 @@ def run_case(cfg: dict, scenario: dict, tol: float) -> tuple[dict, dict]:
 
     dt = engine.dt
     t, q, q_ref, qd, force = log["time"], log["q"], log["q_ref"], log["qd"], log["force"]
+    qd_ref, qdd_ref = log["qd_ref"], log["qdd_ref"]
     err = np.abs(q - q_ref)
     err_max = err.max(axis=1)
     lo, hi = engine.joint_limits[:, 0], engine.joint_limits[:, 1]
@@ -127,15 +141,45 @@ def run_case(cfg: dict, scenario: dict, tol: float) -> tuple[dict, dict]:
     flim = engine.model.actuator_forcerange[engine.arm_actuator_ids, 1]
     finite = bool(np.all(np.isfinite(engine.data.qpos)) and np.all(np.isfinite(q)) and np.all(np.isfinite(qd)))
 
-    # End-effector path error: FK(q) vs FK(q_ref), every 5th physics step. Both via
+    # End-effector pose: FK(q) vs FK(q_ref), every 5th physics step. Both via
     # FK because MjData.site_xpos read after mj_step still holds the kinematics
     # from the start of that step (one step behind qpos).
     kin = ArmKinematics(engine)
     idx = np.arange(0, len(t), 5)
-    ee_err = np.linalg.norm(np.array([kin.fk(q[i]) - kin.fk(q_ref[i]) for i in idx]), axis=1)
+    poses = [kin.fk_pose(q[i]) for i in idx]
+    ref_poses = [kin.fk_pose(q_ref[i]) for i in idx]
+    ee_err = np.linalg.norm(np.array([p[0] - r[0] for p, r in zip(poses, ref_poses)]), axis=1)
+    # Orientation. Tracking error: angle between the actual hand orientation and the one the
+    # joint reference implies; only defined when the task specifies joint configurations
+    # (joint_target). A position-only reach task has no orientation reference, so there we
+    # report how much the orientation changes instead (never an invented reference).
+    ori_err = np.degrees([rotation_angle(r[1], p[1]) for p, r in zip(poses, ref_poses)])
+    ori_change = np.degrees([rotation_angle(poses[0][1], p[1]) for p in poses])
+    is_reach = isinstance(task, CartesianReachTask)
 
-    events = [(k * task.segment_time + task.move_time, (k + 1) * task.segment_time)
-              for k in range(task.num_segments) if (k + 1) * task.segment_time <= duration + 1e-9]
+    # Velocity limits on the simulated robot, every physics step.
+    excess = np.maximum(np.abs(qd) - vmax, 0.0)
+    violating = np.any(excess > 0.0, axis=1)
+    # Reference feasibility: speed and acceleration against the datasheet limits, torque from
+    # the plant's inverse dynamics against the actuator limits (every 5th step).
+    amax = np.asarray(engine.robot.acceleration_limits)
+    dyn = ArmInverseDynamics(engine.model, engine.data, engine.arm_qpos_adr, engine.arm_dof_adr)
+    tau_ref = np.array([dyn.torque(q_ref[i], qd_ref[i], qdd_ref[i]) for i in idx])
+    ref_ratios = {
+        "reference_velocity_ratio": float(np.max(np.abs(qd_ref) / vmax)),
+        "reference_acceleration_ratio": float(np.max(np.abs(qdd_ref) / amax)),
+        "reference_torque_ratio": float(np.max(np.abs(tau_ref) / flim)),
+    }
+
+    events = [task.segment_bounds(k)[1:] for k in range(task.num_segments)
+              if task.segment_bounds(k)[2] <= duration + 1e-9]
+    # Orientation drift while holding still at a waypoint (orientation at the hold start as reference).
+    ts = t[idx]
+    drift = [0.0]
+    for start, end in events:
+        w = np.nonzero((ts >= start) & (ts < end))[0]
+        if len(w) > 1:
+            drift.append(max(np.degrees(rotation_angle(poses[w[0]][1], poses[i][1])) for i in w))
     if dist is not None:
         events = [(dist.end, duration)]
     settle = settling_times(t, err_max, events, tol)
@@ -149,6 +193,10 @@ def run_case(cfg: dict, scenario: dict, tol: float) -> tuple[dict, dict]:
         "final_error_rad": float(err_max[-1]),
         "ee_rms_error_mm": float(1e3 * np.sqrt(np.mean(ee_err**2))),
         "ee_max_error_mm": float(1e3 * ee_err.max()),
+        "ee_orientation_rms_error_deg": float("nan") if is_reach else float(np.sqrt(np.mean(ori_err**2))),
+        "ee_orientation_max_error_deg": float("nan") if is_reach else float(ori_err.max()),
+        "ee_orientation_change_max_deg": float(ori_change.max()),
+        "ee_orientation_hold_drift_max_deg": float(max(drift)),
         "settling_time_mean_s": float(np.mean(settled)) if settled else float("nan"),
         "settling_time_max_s": float(np.max(settled)) if settled else float("nan"),
         "unsettled_events": int(len(settle) - len(settled)),
@@ -156,8 +204,13 @@ def run_case(cfg: dict, scenario: dict, tol: float) -> tuple[dict, dict]:
         "torque_squared_integral_Nm2s": float(np.sum(force**2) * dt),
         "joint_limit_violation_steps": int(np.sum(np.any((q < lo) | (q > hi), axis=1))),
         "min_joint_limit_margin_rad": float(np.min(np.minimum(q - lo, hi - q))),
-        "velocity_limit_violation_steps": int(np.sum(np.any(np.abs(qd) > vmax, axis=1))),
+        "velocity_limit_violation_steps": int(np.sum(violating)),
         "max_velocity_ratio": float(np.max(np.abs(qd) / vmax)),
+        "velocity_violation_max_excess": float(excess.max()),
+        "velocity_violation_longest_s": float(longest_run(violating) * dt),
+        "velocity_violation_integral_rad": float(excess.sum() * dt),
+        **ref_ratios,
+        "reference_feasible": bool(max(ref_ratios.values()) <= 1.0 + 1e-9),
         "torque_saturation_fraction": float(np.mean(np.any(np.abs(force) >= flim - 1e-6, axis=1))),
         "robot_contact_steps": int(contact_steps),
         "finite_state": finite,
@@ -183,15 +236,23 @@ def run_case(cfg: dict, scenario: dict, tol: float) -> tuple[dict, dict]:
             "mpc_fallbacks": s["fallbacks"],
             "mpc_solve_time_mean_ms": s["solve_time_mean_ms"],
             "mpc_solve_time_p95_ms": s["solve_time_p95_ms"],
+            "mpc_solve_time_p99_ms": s["solve_time_p99_ms"],
             "mpc_update_time_mean_ms": s["update_time_mean_ms"],
             "mpc_update_time_p95_ms": s["update_time_p95_ms"],
+            "mpc_update_time_p99_ms": s["update_time_p99_ms"],
             "mpc_update_time_max_ms": s["update_time_max_ms"],
             "deadline_overruns": s["deadline_overruns"],
             "mpc_mean_iterations": s["mean_iterations"],
+            "mpc_inaccurate": s["inaccurate"],
+            "mpc_max_slack": s["max_slack"],
+            "mpc_max_predicted_velocity_ratio": s["max_predicted_velocity_ratio"],
+            "mpc_max_predicted_position_excess_rad": s["max_predicted_position_excess"],
         }
     else:
         m |= {"control_rate_hz": 1.0 / dt, "deadline_overruns": 0}
-    series = {"t": t, "err_max": err_max, "q": q, "q_ref": q_ref, "force": force}
+    series = {"t": t, "err_max": err_max, "q": q, "q_ref": q_ref, "force": force,
+              "v_ratio": np.max(np.abs(qd) / vmax, axis=1), "t_sub": ts,
+              "ori_err": None if is_reach else ori_err, "ori_change": ori_change}
     return m, series
 
 
@@ -306,4 +367,42 @@ def save_plots(out_dir: Path, series: dict, results: list[dict], scenarios: list
     fig.savefig(out_dir / "summary.png", dpi=120)
     plt.close(fig)
     files.append("summary.png")
+
+    # Peak joint speed relative to its limit over time (constraint behaviour).
+    fig, axes = plt.subplots(len(scenarios), 1, figsize=(10, 2.4 * len(scenarios)), squeeze=False)
+    for ax, sc in zip(axes[:, 0], scenarios):
+        for c in controllers:
+            s = series[(sc, c)]
+            ax.plot(s["t"], s["v_ratio"], lw=1.0, color=color[c], label=c)
+        ax.axhline(1.0, color="0.3", lw=0.8, ls="--")
+        ax.set_title(sc, loc="left", fontsize=10)
+        ax.set_ylabel("max |qd| / v_max")
+        ax.grid(alpha=0.3)
+    axes[0, 0].legend(ncol=len(controllers), fontsize=8, loc="upper right")
+    axes[-1, 0].set_xlabel("time (s)")
+    fig.tight_layout()
+    fig.savefig(out_dir / "velocity_ratio.png", dpi=120)
+    plt.close(fig)
+    files.append("velocity_ratio.png")
+
+    # End-effector orientation: tracking error (joint tasks) or change from the start (reach tasks).
+    fig, axes = plt.subplots(len(scenarios), 1, figsize=(10, 2.4 * len(scenarios)), squeeze=False)
+    for ax, sc in zip(axes[:, 0], scenarios):
+        reach = series[(sc, controllers[0])]["ori_err"] is None
+        for c in controllers:
+            s = series[(sc, c)]
+            y = s["ori_change"] if reach else s["ori_err"]
+            ax.plot(s["t_sub"], y, lw=1.0, color=color[c], label=c)
+        ax.set_title(f"{sc}: {'orientation change from start (no orientation reference)' if reach else 'orientation tracking error'}",
+                     loc="left", fontsize=10)
+        ax.set_ylabel("deg")
+        if not reach:
+            ax.set_yscale("log")
+        ax.grid(alpha=0.3)
+    axes[0, 0].legend(ncol=len(controllers), fontsize=8, loc="upper right")
+    axes[-1, 0].set_xlabel("time (s)")
+    fig.tight_layout()
+    fig.savefig(out_dir / "orientation.png", dpi=120)
+    plt.close(fig)
+    files.append("orientation.png")
     return files

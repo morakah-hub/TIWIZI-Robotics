@@ -243,7 +243,8 @@ def test_joint_limits_respected_in_simulation(config):
 def test_no_nan_or_instability_under_aggressive_reference(config):
     """1 s moves ask for more than the joint speed limits; MPC must stay stable."""
     cfg = mpc_config(config)
-    cfg["task"] = {**config["task"], "move_time": 1.0, "hold_time": 1.0}
+    cfg["task"] = {**config["task"], "move_time": 1.0, "hold_time": 1.0,
+                   "trajectory": None}  # v0.3 unchecked timing: the point is the infeasible reference
     r = SimulationRunner(cfg)
     log = r.run_headless(4.0, log_every=1).arrays()
     assert np.all(np.isfinite(log["q"])) and np.all(np.isfinite(log["qd"]))
@@ -342,7 +343,7 @@ def test_step_reference_exceeds_realtime_budget_and_falls_back(config):
     iterations than the real-time budget, so updates fall back to PID. The arm
     must still reach the target without NaNs or limit violations."""
     cfg = mpc_config(config, reference_preview=False)
-    cfg["task"] = {**config["task"], "move_time": 0.01, "hold_time": 2.0, "loop": False,
+    cfg["task"] = {**config["task"], "move_time": 0.01, "hold_time": 2.0, "loop": False, "trajectory": None,
                    "waypoints": {"home": HOME_QPOS.tolist(), "left": LEFT.tolist()}}
     r = SimulationRunner(cfg)
     log = r.run_headless(2.0, log_every=1).arrays()

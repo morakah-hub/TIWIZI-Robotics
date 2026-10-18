@@ -20,6 +20,7 @@ import yaml
 
 from controllers.base import Controller
 from controllers.computed_torque import ComputedTorqueController
+from controllers.disturbance import JointDisturbanceObserver
 from controllers.dynamics import ArmInverseDynamics
 from controllers.mpc import JointMPCController, MPCWeights
 from controllers.pid import JointPIDController
@@ -30,6 +31,7 @@ from simulation.engine import PROJECT_ROOT, SimulationEngine
 from simulation.kinematics import ArmKinematics
 from tasks.joint_target import JointTargetTask
 from tasks.reach import CartesianReachTask
+from tasks.trajectory import KinematicLimits
 
 DEFAULT_CONFIG = PROJECT_ROOT / "configs" / "default.yaml"
 
@@ -117,19 +119,37 @@ def build_mpc(ctrl_cfg: dict, engine: SimulationEngine, reference_preview=None) 
         soft_constraints=bool(mpc_cfg.get("soft_constraints", True)),
         command_slew_scale=mpc_cfg.get("command_slew_scale", 1.0),
         disturbance_gain=float(mpc_cfg.get("disturbance_gain", 0.0)),
+        velocity_margin=float(mpc_cfg.get("velocity_margin", 0.0)),
         reference_preview=reference_preview if mpc_cfg.get("reference_preview", True) else None,
         solver_settings=mpc_cfg.get("solver"),
     )
 
 
-def build_ctc(ctrl_cfg: dict, engine: SimulationEngine) -> ComputedTorqueController:
-    """Computed-torque baseline from config["controller"]["ctc"] (torque actuation)."""
+def build_observer(obs_cfg: dict | None, engine: SimulationEngine) -> JointDisturbanceObserver | None:
+    """Disturbance observer from a config section {enabled, time_constant, limit_fraction}; None if disabled.
+    It uses the controller's model (engine.controller_model), never the plant's."""
+    if not obs_cfg or not obs_cfg.get("enabled", False):
+        return None
+    limits = np.abs(engine.controller_model.actuator_forcerange[engine.arm_actuator_ids]).max(axis=1)
+    return JointDisturbanceObserver(
+        engine.controller_model, engine.data, engine.arm_qpos_adr, engine.arm_dof_adr,
+        time_constant=float(obs_cfg.get("time_constant", 0.02)),
+        limit=float(obs_cfg.get("limit_fraction", 0.5)) * limits,
+    )
+
+
+def build_ctc(ctrl_cfg: dict, engine: SimulationEngine, fallback: bool = False) -> ComputedTorqueController:
+    """Computed-torque control from config["controller"]["ctc"] (torque actuation). As the torque
+    MPC's fallback (fallback=True) it is the plain v0.3 CTC: no integral, no observer."""
     cfg = ctrl_cfg.get("ctc", {})
     return ComputedTorqueController(
         ArmInverseDynamics(engine.controller_model, engine.data, engine.arm_qpos_adr, engine.arm_dof_adr),
         torque_limits=engine.ctrl_limits,
         natural_frequency=cfg.get("natural_frequency", 25.0),
         damping_ratio=cfg.get("damping_ratio", 1.0),
+        integral_gain=0.0 if fallback else float(cfg.get("integral_gain", 0.0)),
+        integral_limit=float(cfg.get("integral_limit", 0.1)),
+        observer=None if fallback else build_observer(cfg.get("disturbance_observer"), engine),
     )
 
 
@@ -148,7 +168,7 @@ def build_torque_mpc(ctrl_cfg: dict, engine: SimulationEngine, reference_preview
     vel = cfg.get("velocity_limits")
     return TorqueMPCController(
         model,
-        fallback=build_ctc(ctrl_cfg, engine),
+        fallback=build_ctc(ctrl_cfg, engine, fallback=True),
         horizon=int(cfg.get("horizon", 25)),
         weights=TorqueMPCWeights(**cfg.get("weights", {})),
         velocity_limits=np.asarray(vel if vel is not None else engine.robot.velocity_limits, dtype=float),
@@ -157,6 +177,9 @@ def build_torque_mpc(ctrl_cfg: dict, engine: SimulationEngine, reference_preview
         soft_constraints=bool(cfg.get("soft_constraints", True)),
         reference_preview=reference_preview if cfg.get("reference_preview", True) else None,
         solver_settings=cfg.get("solver"),
+        velocity_margin=float(cfg.get("velocity_margin", 0.0)),
+        observer=build_observer(cfg.get("disturbance_observer"), engine),
+        disturbance_feedthrough=bool((cfg.get("disturbance_observer") or {}).get("feedthrough", False)),
     )
 
 
@@ -182,6 +205,7 @@ class RunLog:
     ee: list[np.ndarray] = field(default_factory=list)
     qd: list[np.ndarray] = field(default_factory=list)
     qd_ref: list[np.ndarray] = field(default_factory=list)
+    qdd_ref: list[np.ndarray] = field(default_factory=list)
     ctrl: list[np.ndarray] = field(default_factory=list)   # servo setpoints sent (rad)
     force: list[np.ndarray] = field(default_factory=list)  # actuator torque applied (Nm)
 
@@ -199,6 +223,11 @@ class SimulationRunner:
             self.engine.controller_model = self.engine.perturbed_model(mass_scale=mismatch.get("mass_scale", 1.0))
 
         self.task = self._build_task(config["task"])
+        # Optional measurement noise (v0.4): controllers see q + n_q, qd + n_qd (Gaussian, fixed seed).
+        # Metrics always use the true state.
+        noise = config.get("sensor_noise") or {}
+        self._noise_std = (float(noise.get("position_std", 0.0)), float(noise.get("velocity_std", 0.0)))
+        self._noise_seed = int(noise.get("seed", 0))
 
         self.controller = build_controller(config["controller"], self.engine, self._reference_preview)
 
@@ -215,12 +244,38 @@ class SimulationRunner:
         self.engine.reset(self.task.waypoints[0])
         self.engine.set_gripper(self.config.get("gripper", 255))
         self.controller.reset()
+        self._rng = np.random.default_rng(self._noise_seed)
         self.engine.set_target_marker(self.waypoint_ee[0])
         self.engine.forward()
+
+    def trajectory_options(self, traj_cfg: dict | None) -> dict:
+        """Timing options for the tasks from config["task"]["trajectory"] (v0.4).
+
+        None/absent: the v0.3 fixed-duration minimum-jerk moves, unchecked. Otherwise
+        moves are lengthened to respect scaled datasheet limits (and, with
+        torque_scale, a torque budget checked with the controller's model)."""
+        if not traj_cfg:
+            return {}
+        r = self.engine.robot
+        limits = KinematicLimits(
+            velocity=np.asarray(r.velocity_limits) * traj_cfg.get("velocity_scale", 1.0),
+            acceleration=np.asarray(r.acceleration_limits) * traj_cfg.get("acceleration_scale", 1.0),
+            jerk=np.asarray(r.jerk_limits) * traj_cfg.get("jerk_scale", 1.0),
+            position=self.engine.joint_limits,
+        )
+        opts = {"profile": traj_cfg.get("profile", "min_jerk"), "limits": limits}
+        if traj_cfg.get("torque_scale") is not None:
+            e = self.engine
+            dyn = ArmInverseDynamics(e.controller_model, e.data, e.arm_qpos_adr, e.arm_dof_adr)
+            opts["torque_fn"] = dyn.torque
+            opts["torque_limits"] = traj_cfg["torque_scale"] * np.abs(
+                e.model.actuator_forcerange[e.arm_actuator_ids]).max(axis=1)
+        return opts
 
     def _build_task(self, task_cfg: dict):
         kind = task_cfg.get("type", "joint_target")
         move_time, hold_time = task_cfg.get("move_time", 3.0), task_cfg.get("hold_time", 1.0)
+        timing = self.trajectory_options(task_cfg.get("trajectory"))
         if kind == "joint_target":
             waypoints = task_cfg["waypoints"]
             self.waypoint_names = list(waypoints)
@@ -230,6 +285,7 @@ class SimulationRunner:
                 hold_time=hold_time,
                 joint_limits=self.engine.joint_limits,
                 loop=task_cfg.get("loop", True),
+                **timing,
             )
         if kind == "cartesian_reach":
             ik_cfg = task_cfg.get("ik", {})
@@ -248,6 +304,7 @@ class SimulationRunner:
                 move_time=move_time,
                 hold_time=hold_time,
                 joint_limits=self.engine.joint_limits,
+                **timing,
             )
             self.waypoint_names = ["start"] + [p.name for p in task.reachable]
             return task
@@ -261,7 +318,11 @@ class SimulationRunner:
         """Advance one control + physics step."""
         e = self.engine
         ref = self.task.reference(e.time)
-        ctrl = self.controller.compute(e.arm_qpos(), e.arm_qvel(), ref.q, ref.qd, e.dt, t=e.time, qdd_ref=ref.qdd)
+        q, qd = e.arm_qpos(), e.arm_qvel()
+        if self._noise_std[0] > 0 or self._noise_std[1] > 0:
+            q = q + self._rng.normal(0.0, self._noise_std[0], q.shape)
+            qd = qd + self._rng.normal(0.0, self._noise_std[1], qd.shape)
+        ctrl = self.controller.compute(q, qd, ref.q, ref.qd, e.dt, t=e.time, qdd_ref=ref.qdd)
         e.set_arm_command(ctrl)
         e.set_target_marker(self.waypoint_ee[ref.waypoint_index])
         e.step()
@@ -284,6 +345,7 @@ class SimulationRunner:
                 log.ee.append(e.ee_position())
                 log.qd.append(e.arm_qvel())
                 log.qd_ref.append(ref.qd)
+                log.qdd_ref.append(ref.qdd if ref.qdd is not None else np.zeros_like(ref.qd))
                 log.ctrl.append(e.data.ctrl[e.arm_actuator_ids].copy())
                 log.force.append(e.arm_actuator_force())
         return log

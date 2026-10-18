@@ -42,6 +42,11 @@ ACTUATIONS = ("position", "torque")
 # Menagerie MJCF does not model them; the MPC uses them as constraints and the
 # benchmark reports violations.
 VELOCITY_LIMITS = np.array([2.1750, 2.1750, 2.1750, 2.1750, 2.6100, 2.6100, 2.6100])
+# Joint acceleration (rad/s^2) and jerk (rad/s^3) limits from the Franka Control
+# Interface documentation ("Limits for Panda"). Used by the v0.4 trajectory
+# generator (tasks/trajectory.py), usually scaled down by configs/*.yaml.
+ACCELERATION_LIMITS = np.array([15.0, 7.5, 10.0, 12.5, 15.0, 20.0, 20.0])
+JERK_LIMITS = np.array([7500.0, 3750.0, 5000.0, 6250.0, 7500.0, 10000.0, 10000.0])
 
 
 @dataclass(frozen=True)
@@ -55,6 +60,8 @@ class Panda:
     ee_site: str = EE_SITE
     home_qpos: tuple[float, ...] = tuple(HOME_QPOS)
     velocity_limits: tuple[float, ...] = tuple(VELOCITY_LIMITS)
+    acceleration_limits: tuple[float, ...] = tuple(ACCELERATION_LIMITS)
+    jerk_limits: tuple[float, ...] = tuple(JERK_LIMITS)
     actuation: str = "position"
 
     def __post_init__(self):

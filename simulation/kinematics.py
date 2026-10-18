@@ -27,6 +27,17 @@ import numpy as np
 from simulation.engine import SimulationEngine
 
 
+def rotation_angle(R_a: np.ndarray, R_b: np.ndarray) -> float:
+    """Angle (rad, in [0, pi]) of the relative rotation R_a^T R_b: the geodesic
+    distance between two orientations. Computed through the unit quaternion of
+    R_a^T R_b as 2 atan2(|v|, |w|), which stays accurate near 0 and near pi
+    (arccos((trace - 1) / 2) loses precision at both ends)."""
+    rel = np.asarray(R_a, float).reshape(3, 3).T @ np.asarray(R_b, float).reshape(3, 3)
+    quat = np.zeros(4)
+    mujoco.mju_mat2Quat(quat, rel.ravel())
+    return float(2.0 * np.arctan2(np.linalg.norm(quat[1:]), abs(quat[0])))
+
+
 @dataclass
 class IKResult:
     q: np.ndarray
@@ -69,6 +80,12 @@ class ArmKinematics:
         self._set(q)
         mujoco.mj_kinematics(self.model, self.scratch)
         return self.scratch.site_xpos[self.site_id].copy()
+
+    def fk_pose(self, q: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """End-effector site position (3,) and rotation matrix (3, 3), world frame."""
+        self._set(q)
+        mujoco.mj_kinematics(self.model, self.scratch)
+        return self.scratch.site_xpos[self.site_id].copy(), self.scratch.site_xmat[self.site_id].reshape(3, 3).copy()
 
     def jacobian(self, q: np.ndarray) -> np.ndarray:
         """3 x 7 positional Jacobian of the end-effector site w.r.t. the arm joints."""

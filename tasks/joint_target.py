@@ -1,15 +1,25 @@
 """Cycle the arm through a list of joint-space waypoints.
 
-Each segment is a quintic (minimum-jerk) interpolation from the previous
-waypoint to the next, so position, velocity and acceleration are continuous
-and start/end at rest. After each move the reference holds still for
-`hold_time` seconds. The task only produces references; it never moves the
-robot itself.
+Each segment is a straight joint-space move from the previous waypoint to the
+next, timed by a rest-to-rest profile (tasks/trajectory.py), so position,
+velocity and acceleration are continuous and start/end at rest. After each
+move the reference holds still for `hold_time` seconds. The task only produces
+references; it never moves the robot itself.
+
+Without `limits`, every move takes exactly `move_time` with the minimum-jerk
+quintic (the v0.1-v0.3 behaviour, kept for historical benchmarks; it does not
+check speed or acceleration). With `limits`, each move takes at least
+`move_time` and is lengthened when needed to respect the velocity,
+acceleration, jerk and (optionally) torque limits; `segments` records the
+duration of every move and which limit set it.
 """
 
+import bisect
 from dataclasses import dataclass
 
 import numpy as np
+
+from tasks.trajectory import KinematicLimits, SegmentPlan, plan_segment
 
 
 def min_jerk(s: float) -> tuple[float, float]:
@@ -43,6 +53,10 @@ class JointTargetTask:
         hold_time: float = 1.0,
         joint_limits: np.ndarray | None = None,
         loop: bool = True,
+        profile: str = "min_jerk",
+        limits: KinematicLimits | None = None,
+        torque_fn=None,
+        torque_limits: np.ndarray | None = None,
     ):
         self.waypoints = np.asarray(waypoints, dtype=float)
         if self.waypoints.ndim != 2 or len(self.waypoints) < 2:
@@ -58,43 +72,74 @@ class JointTargetTask:
                     f"Waypoint {w} joint {j + 1} = {self.waypoints[w, j]:.4f} "
                     f"outside limits [{lo[j]:.4f}, {hi[j]:.4f}]"
                 )
-        self.move_time = move_time
+        if profile != "min_jerk" and limits is None:
+            raise ValueError(f"profile '{profile}' needs kinematic limits")
+        self.move_time = move_time  # requested duration of each move
         self.hold_time = hold_time
         self.loop = loop
+        self.profile = profile
+        self.limits = limits
+        n = len(self.waypoints)
+        count = n if loop else n - 1
+        # One plan per move; without limits this is the plain quintic of `move_time`.
+        self.segments: list[SegmentPlan] = [
+            plan_segment(self.waypoints[k], self.waypoints[(k + 1) % n], move_time, limits, profile,
+                         torque_fn, torque_limits)
+            for k in range(count)
+        ]
+        self._starts = np.r_[0.0, np.cumsum([s.move_time + hold_time for s in self.segments])]
+
+    @property
+    def time_scaled(self) -> bool:
+        """True if any move was lengthened beyond the requested move_time."""
+        return any(s.limited_by != "requested" for s in self.segments)
 
     @property
     def segment_time(self) -> float:
-        return self.move_time + self.hold_time
+        """Duration of each move + hold. Only defined when all moves have the same duration."""
+        durations = {round(s.move_time, 12) for s in self.segments}
+        if len(durations) != 1:
+            raise ValueError("moves have different durations; use segment_bounds(k)")
+        return self.segments[0].move_time + self.hold_time
+
+    def segment_bounds(self, k: int) -> tuple[float, float, float]:
+        """(start, end of move, end of hold) of segment k within one pass."""
+        return float(self._starts[k]), float(self._starts[k] + self.segments[k].move_time), float(self._starts[k + 1])
 
     @property
     def num_segments(self) -> int:
-        n = len(self.waypoints)
-        return n if self.loop else n - 1
+        return len(self.segments)
 
     @property
     def duration(self) -> float:
         """Duration of one pass through all segments."""
-        return self.num_segments * self.segment_time
+        return float(self._starts[-1])
 
     def reference(self, t: float) -> Reference:
         """Joint reference at time t. Starts at waypoint 0 and moves to 1, 2, ..."""
         n = len(self.waypoints)
-        k = int(t // self.segment_time)
         if self.loop:
-            k %= n
-        elif k >= n - 1:
+            t = t % self.duration
+        elif t >= self.duration:  # past the last segment: hold the final waypoint
             z = np.zeros(self.waypoints.shape[1])
             return Reference(self.waypoints[-1].copy(), z, n - 1, z.copy())
+        k = min(bisect.bisect_right(self._starts, t) - 1, len(self.segments) - 1)
+        seg = self.segments[k]
+        local_t = t - self._starts[k]
+        q, qd, qdd = seg.evaluate(local_t)
+        if local_t >= seg.move_time:  # holding: exactly at the goal, at rest
+            q, qd, qdd = seg.goal.copy(), np.zeros_like(qd), np.zeros_like(qdd)
+        return Reference(q, qd, (k + 1) % n, qdd)
 
-        start = self.waypoints[k]
-        goal_index = (k + 1) % n
-        goal = self.waypoints[goal_index]
-        local_t = t % self.segment_time
-        s, ds = min_jerk(local_t / self.move_time)
-        dds = min_jerk_acc(local_t / self.move_time)
-        if local_t >= self.move_time:
-            ds = dds = 0.0
-        q = start + (goal - start) * s
-        qd = (goal - start) * ds / self.move_time
-        qdd = (goal - start) * dds / self.move_time**2
-        return Reference(q, qd, goal_index, qdd)
+    def timing_report(self) -> list[dict]:
+        """Per move: requested and final duration, the limit that set it, and peak/limit ratios."""
+        out = []
+        for k, s in enumerate(self.segments):
+            out.append({
+                "segment": k, "from": k, "to": (k + 1) % len(self.waypoints),
+                "profile": s.profile, "requested_s": s.requested_time, "move_s": s.move_time,
+                "limited_by": s.limited_by,
+                "limiting_joint": None if s.limiting_joint is None else s.limiting_joint + 1,
+                **{f"peak_{k2}_ratio": v for k2, v in s.peak_ratios.items()},
+            })
+        return out

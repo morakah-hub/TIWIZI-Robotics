@@ -2,8 +2,8 @@
 
 The task resolves each target to a joint configuration through an injected
 planner (inverse kinematics + collision checks, see simulation/kinematics.py),
-then produces the same smooth minimum-jerk joint references as
-JointTargetTask: move, hold, next target. Targets that cannot be reached
+then produces the same smooth joint references as JointTargetTask (with the
+same optional feasibility-checked time scaling): move, hold, next target. Targets that cannot be reached
 (out of reach, IK failure, collision at the goal or along the path) are
 skipped and recorded with the reason; the arm never moves towards them.
 The task produces references only; it never moves the robot itself.
@@ -37,6 +37,7 @@ class CartesianReachTask:
         move_time: float = 3.0,
         hold_time: float = 1.0,
         joint_limits: np.ndarray | None = None,
+        **timing,  # profile, limits, torque_fn, torque_limits: see JointTargetTask
     ):
         if not targets:
             raise ValueError("Need at least one Cartesian target")
@@ -54,7 +55,7 @@ class CartesianReachTask:
             self.plans.append(tp)
         if len(waypoints) == 1:  # nothing reachable: hold the start configuration
             waypoints.append(waypoints[0].copy())
-        self.joint_task = JointTargetTask(waypoints, move_time, hold_time, joint_limits, loop=False)
+        self.joint_task = JointTargetTask(waypoints, move_time, hold_time, joint_limits, loop=False, **timing)
         self.waypoints = self.joint_task.waypoints
         self.move_time, self.hold_time = move_time, hold_time
         # End-effector goal shown for each joint waypoint (index 0 = start).
@@ -79,12 +80,22 @@ class CartesianReachTask:
         return self.joint_task.num_segments
 
     @property
+    def segments(self):
+        return self.joint_task.segments
+
+    def segment_bounds(self, k: int) -> tuple[float, float, float]:
+        return self.joint_task.segment_bounds(k)
+
+    def timing_report(self) -> list[dict]:
+        return self.joint_task.timing_report()
+
+    @property
     def duration(self) -> float:
         return self.joint_task.duration
 
     def hold_end_time(self, plan: TargetPlan) -> float:
         """Time at the end of the hold at this target (end of its segment)."""
-        return plan.waypoint_index * self.segment_time
+        return self.joint_task.segment_bounds(plan.waypoint_index - 1)[2]
 
     def reference(self, t: float) -> Reference:
         return self.joint_task.reference(t)

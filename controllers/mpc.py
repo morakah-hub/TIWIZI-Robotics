@@ -98,6 +98,20 @@ class MPCUpdate:
     update_time: float    # linearization + QP construction + solve wall time (s)
     fallback: bool
     max_slack: float = 0.0
+    # What the accepted plan itself predicts, against the nominal (untightened) limits:
+    predicted_velocity_ratio: float = 0.0   # max over knots and joints of |qd_pred| / v_max
+    predicted_position_excess: float = 0.0  # max over knots of distance beyond a joint limit (rad), 0 if inside
+
+
+def plan_violations(states: np.ndarray, v_max: np.ndarray, joint_limits: np.ndarray | None) -> tuple[float, float]:
+    """(max |qd| / v_max, max position excess beyond the joint limits) over predicted states (N, 2 * dof)."""
+    n = states.shape[1] // 2
+    ratio = float(np.max(np.abs(states[:, n:]) / v_max)) if np.all(np.isfinite(v_max)) else 0.0
+    excess = 0.0
+    if joint_limits is not None:
+        q = states[:, :n]
+        excess = float(max(np.max(joint_limits[:, 0] - q), np.max(q - joint_limits[:, 1]), 0.0))
+    return ratio, excess
 
 
 @dataclass
@@ -115,12 +129,16 @@ class MPCStats:
             "inaccurate": int(sum(u.status == "solved inaccurate" for u in self.updates)),
             "solve_time_mean_ms": 1e3 * float(solve.mean()),
             "solve_time_p95_ms": 1e3 * float(np.percentile(solve, 95)),
+            "solve_time_p99_ms": 1e3 * float(np.percentile(solve, 99)),
             "update_time_mean_ms": 1e3 * float(total.mean()),
             "update_time_p95_ms": 1e3 * float(np.percentile(total, 95)),
+            "update_time_p99_ms": 1e3 * float(np.percentile(total, 99)),
             "update_time_max_ms": 1e3 * float(total.max()),
             "deadline_overruns": int(np.sum(total > control_period)),
             "mean_iterations": float(np.mean([u.iterations for u in self.updates])),
             "max_slack": float(max(u.max_slack for u in self.updates)),
+            "max_predicted_velocity_ratio": float(max(u.predicted_velocity_ratio for u in self.updates)),
+            "max_predicted_position_excess": float(max(u.predicted_position_excess for u in self.updates)),
         }
 
 
@@ -142,6 +160,7 @@ class JointMPCController(Controller):
         soft_constraints: bool = True,
         command_slew_scale: float | None = 1.0,
         disturbance_gain: float = 0.0,
+        velocity_margin: float = 0.0,
         reference_preview: ReferenceFn | None = None,
         solver_settings: dict | None = None,
     ):
@@ -167,9 +186,13 @@ class JointMPCController(Controller):
         self.force_limits = servo.force_limits
         self.torque_limit_fraction = torque_limit_fraction
         jl = joint_limits if joint_limits is not None else servo.ctrl_limits
+        self.joint_limits = np.asarray(jl, dtype=float)
         self.q_bounds = np.column_stack([jl[:, 0] + joint_limit_margin, jl[:, 1] - joint_limit_margin])
         vmax = _per_joint(np.inf if velocity_limits is None else velocity_limits, n)
-        self.v_bounds = np.column_stack([-vmax, vmax])
+        self.v_max = vmax
+        # Constraint tightening (v0.4): the QP keeps |qd| <= (1 - margin) v_max so that
+        # prediction error and intersample motion stay inside the real limit.
+        self.v_bounds = np.column_stack([-vmax, vmax]) * (1.0 - velocity_margin)
         self.slew = (
             command_slew_scale * vmax * self.control_period if command_slew_scale is not None else np.full(n, np.inf)
         )
@@ -387,6 +410,7 @@ class JointMPCController(Controller):
         start = time.perf_counter()
         x0 = np.concatenate([q, qd])
         status, iterations, solve_time, max_slack = "not run", 0, 0.0, 0.0
+        v_ratio, q_excess = 0.0, 0.0
         try:
             if not np.all(np.isfinite(x0)):
                 raise FloatingPointError("non-finite measured state")
@@ -433,6 +457,7 @@ class JointMPCController(Controller):
             self._last_lin, self._last_x = lin, x0
             if self.soft:
                 max_slack = float(np.max(z[self._is(1).start :]))
+            v_ratio, q_excess = plan_violations(z[: self.N * self.nx].reshape(self.N, self.nx), self.v_max, self.joint_limits)
             self.last_prediction = {
                 "time": t,
                 "x0": x0,
@@ -457,6 +482,8 @@ class JointMPCController(Controller):
                 update_time=time.perf_counter() - start,
                 fallback=self._using_fallback,
                 max_slack=max_slack,
+                predicted_velocity_ratio=v_ratio,
+                predicted_position_excess=q_excess,
             )
         )
 

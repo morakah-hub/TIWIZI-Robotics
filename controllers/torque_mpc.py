@@ -35,6 +35,20 @@ failed, and the at-rest plan drifted 2.7 mrad at eps 1e-5 (measured).
 
 On solver failure the controller hands over to a torque-level fallback
 (computed-torque control) until the next successful update.
+
+v0.4 additions (both off by default, so the v0.3 controller is unchanged):
+
+* velocity_margin: constraint tightening, |qd[k]| <= (1 - margin) v_max in the
+  QP, so the one-interval prediction error and the motion between knots stay
+  inside the real limit (see docs/research/v0.4-results.md for the sizing).
+* observer (controllers/disturbance.py): offset-free MPC. The estimated input
+  disturbance d_hat (Nm) enters the prediction as a known constant input over
+  the horizon, x[k+1] = A x[k] + B (tau[k] + d_hat) + c, and the effort term is
+  measured from the torque that holds the arm against gravity *and* d_hat.
+  The observer updates every physics step from the measured motion and the
+  torque actually applied. With disturbance_feedthrough, the held torque is
+  also corrected between MPC updates by the change of d_hat since the update
+  (tau = tau_mpc - (d_hat_now - d_hat_update)), a 500 Hz inner compensation.
 """
 
 import time
@@ -46,7 +60,8 @@ import osqp
 import scipy.sparse as sp
 
 from controllers.base import Controller
-from controllers.mpc import MPCStats, MPCUpdate, _per_joint
+from controllers.disturbance import JointDisturbanceObserver
+from controllers.mpc import MPCStats, MPCUpdate, _per_joint, plan_violations
 from controllers.prediction import MuJoCoPredictionModel
 
 ReferenceFn = Callable[[float], tuple[np.ndarray, np.ndarray]]
@@ -77,6 +92,9 @@ class TorqueMPCController(Controller):
         soft_constraints: bool = True,
         reference_preview: ReferenceFn | None = None,
         solver_settings: dict | None = None,
+        velocity_margin: float = 0.0,
+        observer: JointDisturbanceObserver | None = None,
+        disturbance_feedthrough: bool = False,
     ):
         if model.actuation != "torque":
             raise ValueError("TorqueMPCController needs torque-motor actuators (Panda(actuation='torque'))")
@@ -95,9 +113,16 @@ class TorqueMPCController(Controller):
         self.torque_limits = model.force_limits
         self.tau_scale = np.maximum(np.abs(self.torque_limits).max(axis=1), 1e-9)
         jl = joint_limits if joint_limits is not None else np.column_stack([np.full(n, -np.inf), np.full(n, np.inf)])
+        self.joint_limits = np.asarray(jl, dtype=float)
         self.q_bounds = np.column_stack([jl[:, 0] + joint_limit_margin, jl[:, 1] - joint_limit_margin])
         vmax = _per_joint(np.inf if velocity_limits is None else velocity_limits, n)
-        self.v_bounds = np.column_stack([-vmax, vmax])
+        self.v_max = vmax
+        if not 0.0 <= velocity_margin < 1.0:
+            raise ValueError("velocity_margin must be in [0, 1)")
+        self.velocity_margin = velocity_margin
+        self.v_bounds = np.column_stack([-vmax, vmax]) * (1.0 - velocity_margin)
+        self.observer = observer
+        self.disturbance_feedthrough = disturbance_feedthrough
         self.settings = {
             "verbose": False,
             "eps_abs": 1e-5,
@@ -215,6 +240,9 @@ class TorqueMPCController(Controller):
 
     def reset(self) -> None:
         self.fallback.reset()
+        if self.observer is not None:
+            self.observer.reset()
+        self._d_update = np.zeros(self.dof)  # d_hat used by the last successful update
         self._step = 0
         self._t = 0.0
         self._command: np.ndarray | None = None
@@ -229,8 +257,14 @@ class TorqueMPCController(Controller):
     def using_fallback(self) -> bool:
         return self._using_fallback
 
+    @property
+    def disturbance_estimate(self) -> np.ndarray:
+        return self.observer.estimate.copy() if self.observer is not None else np.zeros(self.dof)
+
     def compute(self, q, qd, q_ref, qd_ref, dt, t=None, qdd_ref=None):
         t = self._t if t is None else t
+        if self.observer is not None:
+            self.observer.update(q, qd, dt)
         if self._step % self.substeps == 0:
             self._update(np.asarray(q, float), np.asarray(qd, float), q_ref, qd_ref, t)
         self._step += 1
@@ -239,7 +273,12 @@ class TorqueMPCController(Controller):
             out = self.fallback.compute(q, qd, q_ref, qd_ref, dt, t=t, qdd_ref=qdd_ref)
         else:
             out = self._command.copy()
+            if self.observer is not None and self.disturbance_feedthrough:
+                out = np.clip(out - (self.observer.estimate - self._d_update),
+                              self.torque_limits[:, 0], self.torque_limits[:, 1])
         self._applied = np.array(out, dtype=float)
+        if self.observer is not None:
+            self.observer.applied(self._applied)
         return out
 
     def _references(self, t, q_ref, qd_ref) -> np.ndarray:
@@ -256,6 +295,7 @@ class TorqueMPCController(Controller):
     def _update(self, q, qd, q_ref, qd_ref, t) -> None:
         start = time.perf_counter()
         status, iterations, solve_time, max_slack = "not run", 0, 0.0, 0.0
+        v_ratio, q_excess = 0.0, 0.0
         N, nx, nu = self.N, self.nx, self.nu
         nX, nU = N * nx, N * nu
         try:
@@ -267,6 +307,10 @@ class TorqueMPCController(Controller):
             lin = self.model.linearize(q, qd, tau_prev)
             if not lin.plausible:
                 raise FloatingPointError("implausible linearization")
+            # Offset-free MPC: the estimated input disturbance is a known input over the horizon.
+            d_hat = self.disturbance_estimate
+            c = lin.c + lin.B @ d_hat
+            tau_hold = tau_g - d_hat  # torque that holds the arm still against gravity and d_hat
             refs = self._references(t, q_ref, qd_ref)
 
             # Constraint values: only the A/B blocks change.
@@ -275,14 +319,14 @@ class TorqueMPCController(Controller):
                 Ax[self._a_idx] = np.tile(-lin.A.ravel(), N - 1)
             Ax[self._b_idx] = np.tile(-(lin.B * self.tau_scale).ravel(), N)  # B acting on v
             lo, hi = self._lo, self._hi
-            lo[:nx] = hi[:nx] = lin.A @ x0 + lin.c
-            lo[nx:nX] = hi[nx:nX] = np.tile(lin.c, N - 1)
+            lo[:nx] = hi[:nx] = lin.A @ x0 + c
+            lo[nx:nX] = hi[nx:nX] = np.tile(c, N - 1)
             # Linear cost.
             h = np.zeros(self.nz)
             w = np.ones(N)
             w[-1] = self.w.terminal
             h[:nX] = -(w[:, None] * self._Qx[None, :] * refs).ravel()
-            h[nX:nX + nU] = -np.tile(self._we * tau_g / self.tau_scale, N)
+            h[nX:nX + nU] = -np.tile(self._we * tau_hold / self.tau_scale, N)
             h[nX:nX + nu] -= self._wr * tau_prev / self.tau_scale
             h[nX + nU:] = self._h_slack
             if not (np.all(np.isfinite(Ax)) and np.all(np.isfinite(h)) and np.all(lo <= hi)):
@@ -307,11 +351,13 @@ class TorqueMPCController(Controller):
             self._command = np.clip(taus[0], self.torque_limits[:, 0], self.torque_limits[:, 1])
             self._z_prev = z
             self._using_fallback = False
+            self._d_update = d_hat
             if self.soft:
                 max_slack = float(z[nX + nU:].max())
+            v_ratio, q_excess = plan_violations(z[:nX].reshape(N, nx), self.v_max, self.joint_limits)
             self.last_prediction = {
                 "time": t, "x0": x0, "states": z[:nX].reshape(N, nx), "commands": taus,
-                "references": refs, "model": lin, "gravity": tau_g,
+                "references": refs, "model": lin, "gravity": tau_g, "disturbance": d_hat,
             }
         except Exception as exc:  # noqa: BLE001 - any failure hands over to the fallback
             if status == "not run":
@@ -320,7 +366,8 @@ class TorqueMPCController(Controller):
             self._z_prev = None
         self.stats.updates.append(MPCUpdate(
             time=t, status=status, iterations=iterations, solve_time=solve_time,
-            update_time=time.perf_counter() - start, fallback=self._using_fallback, max_slack=max_slack))
+            update_time=time.perf_counter() - start, fallback=self._using_fallback, max_slack=max_slack,
+            predicted_velocity_ratio=v_ratio, predicted_position_excess=q_excess))
 
     def _shifted(self, z: np.ndarray) -> np.ndarray:
         N, nx, nu = self.N, self.nx, self.nu

@@ -14,6 +14,7 @@ from controllers.mpc import JointMPCController
 from tasks.reach import CartesianReachTask
 from controllers.torque_mpc import TorqueMPCController
 from simulation.runner import SimulationRunner, load_config
+from tasks.trajectory import TrajectoryInfeasible
 
 
 def main() -> None:
@@ -46,7 +47,8 @@ def main() -> None:
         config["controller"]["type"] = {"pid": "joint_pid", "mpc": "joint_mpc", "ctc": "torque_ctc",
                                         "torque_mpc": "torque_mpc"}[args.controller]
     if args.target:
-        reach = config["task"] if config["task"].get("type") == "cartesian_reach" else {"move_time": 3.0, "hold_time": 1.0}
+        reach = config["task"] if config["task"].get("type") == "cartesian_reach" else {
+            "move_time": 3.0, "hold_time": 1.0, "trajectory": config["task"].get("trajectory")}
         config["task"] = {
             **reach,
             "type": "cartesian_reach",
@@ -55,7 +57,10 @@ def main() -> None:
     if args.control_rate:
         section = "torque_mpc" if config["controller"]["type"] == "torque_mpc" else "mpc"
         config["controller"].setdefault(section, {})["control_rate_hz"] = args.control_rate
-    runner = SimulationRunner(config)
+    try:
+        runner = SimulationRunner(config)
+    except TrajectoryInfeasible as exc:
+        raise SystemExit(f"Infeasible trajectory: {exc}")
     engine = runner.engine
     print(
         f"Loaded '{config['environment']}' environment: nq={engine.model.nq}, "
@@ -67,6 +72,10 @@ def main() -> None:
             pos = np.round(p.position, 3).tolist()
             status = "reachable" if p.reachable else f"REJECTED ({p.reason})"
             print(f"  target {p.name} {pos}: {status}")
+    for s in runner.task.timing_report():
+        if s["limited_by"] != "requested":
+            print(f"  move {s['from']} -> {s['to']}: {s['requested_s']:.2f} s requested, {s['move_s']:.2f} s used "
+                  f"({s['limited_by']} limit of joint {s['limiting_joint']})")
 
     if not args.headless:
         print("Opening MuJoCo viewer. Close the window to exit.")

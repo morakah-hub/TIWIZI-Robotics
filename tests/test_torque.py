@@ -194,7 +194,8 @@ def test_torque_mpc_state_feedback(engine):
 
 def test_torque_mpc_tracks_and_respects_speed_limits(config):
     cfg = torque_config(config)
-    cfg["task"] = {**config["task"], "move_time": 1.0, "hold_time": 1.0}  # reference exceeds the speed limits
+    cfg["task"] = {**config["task"], "move_time": 1.0, "hold_time": 1.0,
+                   "trajectory": None}  # unchecked v0.3 timing: the reference exceeds the speed limits
     r = SimulationRunner(cfg)
     log = r.run_headless(r.task.duration, log_every=1).arrays()
     assert np.all(np.isfinite(log["q"]))

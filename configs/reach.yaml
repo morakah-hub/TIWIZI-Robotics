@@ -11,6 +11,12 @@ task:
   type: cartesian_reach
   move_time: 3.0            # seconds per minimum-jerk move (joint space)
   hold_time: 1.5            # seconds holding each target
+  trajectory:               # v0.4 feasibility-checked timing (same as default.yaml; the task section is replaced, not merged)
+    profile: min_jerk
+    velocity_scale: 0.9
+    acceleration_scale: 0.5
+    jerk_scale: 0.05
+    torque_scale: 0.8
   ik:
     tolerance: 1.0e-4       # m; IK must reach the target this closely
     joint_limit_margin: 0.05

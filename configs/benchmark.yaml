@@ -5,7 +5,7 @@
 #
 # Actuator models differ between controller groups:
 #   position servos (Menagerie): pid, mpc, mpc_100hz
-#   torque motors (v0.3 variant): torque_ctc, torque_mpc
+#   torque motors (v0.3 variant): torque_ctc, torque_ctc_dob, torque_mpc_v03, torque_mpc
 # Compare within a group to judge the controller; across groups the actuator
 # interface changes too, so differences are not attributable to MPC alone.
 
@@ -22,13 +22,26 @@ controllers:
     mpc: {control_rate_hz: 100, horizon: 15, solver: {max_iter: 250}}
   # Torque actuation (v0.3): a different actuator model, so compare these with
   # each other; comparisons against the servo controllers mix actuator and controller.
-  torque_ctc:                # computed-torque control, 500 Hz
+  torque_ctc:                # v0.3 computed-torque baseline, 500 Hz (no observer, no integral)
     type: torque_ctc
-  torque_mpc:                # torque MPC, 50 Hz, horizon 25
+    ctc: {integral_gain: 0.0, disturbance_observer: {enabled: false}}
+  torque_ctc_dob:            # v0.4 improved CTC: + joint disturbance observer (10 ms)
+    type: torque_ctc
+    ctc: {disturbance_observer: {enabled: true, time_constant: 0.01}}
+  torque_mpc_v03:            # v0.3 torque MPC exactly: 50 Hz, horizon 25, no tightening, no observer
+    type: torque_mpc
+    torque_mpc: {velocity_margin: 0.0, disturbance_observer: {enabled: false}}
+  torque_mpc:                # v0.4 torque MPC (configs/default.yaml): 0.5% velocity tightening + observer
     type: torque_mpc
 
 # All waypoints are within the joint limits and collision-free at rest
 # (tests/test_mpc.py checks this); contacts along the paths are counted.
+#
+# The scenarios up to `push` are the v0.3 scenarios, unchanged (fixed-duration
+# min-jerk moves, no feasibility check: `fast` and `wrist` exceed the joint speed
+# limits by 1.43x). The `*_feasible*` scenarios (v0.4) use the same poses with
+# feasibility-checked timing (tasks/trajectory.py); every controller gets the same
+# reference, generated once per scenario from the limits below.
 scenarios:
   demo:                      # the v0.1 demonstration: home -> left -> right -> home
     move_time: 3.0
@@ -92,6 +105,33 @@ scenarios:
       force: [0.0, 30.0, 0.0]  # N, world frame
       start: 1.0
       end: 2.0
+
+  fast_feasible:             # `fast` poses, 1 s requested; moves lengthened to meet the limits
+    move_time: 1.0
+    hold_time: 1.0
+    trajectory: &feasible {profile: min_jerk, velocity_scale: 0.9, acceleration_scale: 0.5, jerk_scale: 0.05, torque_scale: 0.8}
+    waypoints:
+      home:  [0.0, 0.0, 0.0, -1.57079, 0.0, 1.57079, -0.7853]
+      left:  [0.7, 0.2, 0.0, -2.0, 0.0, 2.2, 1.2]
+      right: [-0.7, 0.3, 0.0, -1.8, 0.0, 2.1, 0.4]
+
+  wrist_feasible:            # `wrist` poses, min-jerk timing lengthened to meet the limits
+    move_time: 2.0
+    hold_time: 1.0
+    trajectory: *feasible
+    waypoints:
+      home:    [0.0, 0.0, 0.0, -1.57079, 0.0, 1.57079, -0.7853]
+      wrist_a: [0.0, 0.0, 0.0, -1.57079, 1.5, 1.0, 2.0]
+      wrist_b: [0.0, 0.0, 0.0, -1.57079, -1.5, 2.6, -2.0]
+
+  wrist_feasible_dsc:        # `wrist` poses, jerk-limited double-S: cruises at 0.9 v_max, keeps 2 s moves
+    move_time: 2.0
+    hold_time: 1.0
+    trajectory: {profile: double_s, velocity_scale: 0.9, acceleration_scale: 0.5, jerk_scale: 0.05, torque_scale: 0.8}
+    waypoints:
+      home:    [0.0, 0.0, 0.0, -1.57079, 0.0, 1.57079, -0.7853]
+      wrist_a: [0.0, 0.0, 0.0, -1.57079, 1.5, 1.0, 2.0]
+      wrist_b: [0.0, 0.0, 0.0, -1.57079, -1.5, 2.6, -2.0]
 
 metrics:
   settle_tolerance: 0.002    # rad, max joint error to count as settled

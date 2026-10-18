@@ -1,4 +1,4 @@
-# Robotics Lab v0.3 default configuration.
+# Robotics Lab v0.4 default configuration.
 
 environment: table          # environments/<name>.xml: table | empty | obstacles
 
@@ -7,6 +7,16 @@ task:
   move_time: 3.0            # seconds per minimum-jerk move
   hold_time: 1.0            # seconds to hold each waypoint
   loop: true
+  # Feasibility-checked timing (v0.4, tasks/trajectory.py). Each move takes at least
+  # move_time and is lengthened if it would exceed these fractions of the Franka
+  # datasheet limits or the torque budget (inverse dynamics of the controller's model).
+  # Remove this section for the unchecked v0.3 timing.
+  trajectory:
+    profile: min_jerk        # min_jerk (quintic) | double_s (jerk-limited, time-optimal)
+    velocity_scale: 0.9      # of robots/panda.py VELOCITY_LIMITS
+    acceleration_scale: 0.5  # of ACCELERATION_LIMITS
+    jerk_scale: 0.05         # of JERK_LIMITS (datasheet jerk limits are very high)
+    torque_scale: 0.8        # of the actuator torque limits; null = no torque check
   # Arm joint angles in radians (joint1..joint7). All within Panda limits and
   # collision-free above the table (checked by tests/test_simulation.py).
   waypoints:
@@ -39,6 +49,7 @@ controller:
     torque_limit_fraction: 0.95  # fraction of the actuator force range allowed for sustained torque
     velocity_limits: null     # rad/s; null = Franka datasheet values from robots/panda.py
     disturbance_gain: 0.0     # 0 disables the offset-free disturbance estimator (it hurt tracking in tests)
+    velocity_margin: 0.0      # QP keeps |qd| <= (1 - margin) v_max; does not help here (servo violations are intersample)
     weights:
       position: 1.0e+4         # per rad^2 (1e5 destabilized the loop in testing)
       velocity: 10.0          # per (rad/s)^2
@@ -57,6 +68,12 @@ controller:
   ctc:
     natural_frequency: 25.0   # rad/s of the error dynamics e'' + 2 zeta wn e' + wn^2 e = 0
     damping_ratio: 1.0
+    integral_gain: 0.0        # ki (1/s^3) on the integrated error; must be < Kd Kp = 31250 (v0.4 option)
+    integral_limit: 0.1       # clamp on the integrated error (rad s), with conditional integration
+    disturbance_observer:     # v0.4 option (controllers/disturbance.py); off = v0.3 CTC baseline
+      enabled: false
+      time_constant: 0.01     # s; 5 ms rejects faster but triples torque jitter under sensor noise
+      limit_fraction: 0.5     # |d_hat| <= fraction of the torque limit
 
   # Torque-level MPC (torque_mpc). See controllers/torque_mpc.py.
   torque_mpc:
@@ -67,6 +84,12 @@ controller:
     soft_constraints: true    # slack on position/velocity limits; torque limits are always hard
     joint_limit_margin: 0.02
     velocity_limits: null     # null = Franka datasheet values
+    velocity_margin: 0.005    # v0.4 tightening: QP keeps |qd| <= 0.995 v_max (removed all actual violations)
+    disturbance_observer:     # v0.4 offset-free MPC; enabled: false gives the v0.3 torque MPC
+      enabled: true
+      time_constant: 0.01     # s (see docs/research/v0.4-results.md for the noise trade-off)
+      limit_fraction: 0.5
+      feedthrough: true       # correct the held torque at 500 Hz by the change of d_hat since the update
     weights:
       position: 1.0e+5        # stiffer than 1e4: push deflection 12 vs 25 mrad, tracking unchanged
       velocity: 10.0
