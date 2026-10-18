@@ -1,9 +1,17 @@
 """Franka Emika Panda description backed by the official MuJoCo Menagerie model.
 
 The MJCF lives unmodified in robots/models/franka_emika_panda (see SOURCE.txt).
-Arm actuators 1-7 are Menagerie position servos: ctrl is a joint-angle setpoint
-and MuJoCo computes the torque tau = kp * (ctrl - q) - kd * qdot, clipped to
-the actuator force range. Actuator 8 drives the gripper (0 = closed, 255 = open).
+Two arm actuation variants are built from it in code (MjSpec):
+
+* "position" (Menagerie default): actuators 1-7 are position servos. ctrl is a
+  joint-angle setpoint and MuJoCo computes tau = kp * (ctrl - q) - kd * qdot,
+  clipped to the actuator force range.
+* "torque": actuators 1-7 become direct joint-torque motors. ctrl is the joint
+  torque in Nm (gain 1, no bias), limited to the same physical force range
+  (87 Nm joints 1-4, 12 Nm joints 5-7). Geometry, inertia, armature, joint
+  damping and joint limits are unchanged.
+
+Actuator 8 drives the gripper in both variants (0 = closed, 255 = open).
 """
 
 from dataclasses import dataclass
@@ -28,6 +36,8 @@ EE_SITE_OFFSET = (0.0, 0.0, 0.1034)
 # Menagerie "home" keyframe for the arm joints.
 HOME_QPOS = np.array([0.0, 0.0, 0.0, -1.57079, 0.0, 1.57079, -0.7853])
 
+ACTUATIONS = ("position", "torque")
+
 # Maximum joint speeds (rad/s) from the Franka Emika Panda datasheet. The
 # Menagerie MJCF does not model them; the MPC uses them as constraints and the
 # benchmark reports violations.
@@ -45,6 +55,11 @@ class Panda:
     ee_site: str = EE_SITE
     home_qpos: tuple[float, ...] = tuple(HOME_QPOS)
     velocity_limits: tuple[float, ...] = tuple(VELOCITY_LIMITS)
+    actuation: str = "position"
+
+    def __post_init__(self):
+        if self.actuation not in ACTUATIONS:
+            raise ValueError(f"actuation must be one of {ACTUATIONS}, got '{self.actuation}'")
 
     @property
     def dof(self) -> int:
@@ -62,4 +77,24 @@ class Panda:
             rgba=[0, 1, 0, 0.5],
             group=4,
         )
+        if self.actuation == "torque":
+            self._make_torque_actuators(spec)
         return spec
+
+    def _make_torque_actuators(self, spec: mujoco.MjSpec) -> None:
+        """Turn the arm position servos into torque motors with the same force limits."""
+        key = spec.key("home")
+        key_ctrl = np.array(key.ctrl)
+        for i, name in enumerate(self.arm_actuators):
+            act = spec.actuator(name)
+            limit = np.array(act.forcerange, dtype=float)
+            act.gaintype = mujoco.mjtGain.mjGAIN_FIXED
+            act.gainprm = np.r_[1.0, np.zeros(len(act.gainprm) - 1)]
+            act.biastype = mujoco.mjtBias.mjBIAS_NONE
+            act.biasprm = np.zeros(len(act.biasprm))
+            act.ctrlrange = limit
+            act.ctrllimited = mujoco.mjtLimited.mjLIMITED_TRUE
+            act.forcerange = limit
+            act.forcelimited = mujoco.mjtLimited.mjLIMITED_TRUE
+            key_ctrl[i] = 0.0  # the keyframe's joint-angle setpoints would otherwise become torques
+        key.ctrl = key_ctrl

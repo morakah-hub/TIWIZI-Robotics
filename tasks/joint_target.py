@@ -20,11 +20,19 @@ def min_jerk(s: float) -> tuple[float, float]:
     return pos, vel
 
 
+def min_jerk_acc(s: float) -> float:
+    """d^2/ds^2 of the minimum-jerk profile (0 outside [0, 1])."""
+    if s <= 0.0 or s >= 1.0:
+        return 0.0
+    return 60 * s - 180 * s**2 + 120 * s**3
+
+
 @dataclass
 class Reference:
     q: np.ndarray
     qd: np.ndarray
     waypoint_index: int  # index of the waypoint currently being approached or held
+    qdd: np.ndarray | None = None  # reference acceleration (rad/s^2), for torque feedforward
 
 
 class JointTargetTask:
@@ -75,15 +83,18 @@ class JointTargetTask:
         if self.loop:
             k %= n
         elif k >= n - 1:
-            return Reference(self.waypoints[-1].copy(), np.zeros(self.waypoints.shape[1]), n - 1)
+            z = np.zeros(self.waypoints.shape[1])
+            return Reference(self.waypoints[-1].copy(), z, n - 1, z.copy())
 
         start = self.waypoints[k]
         goal_index = (k + 1) % n
         goal = self.waypoints[goal_index]
         local_t = t % self.segment_time
         s, ds = min_jerk(local_t / self.move_time)
+        dds = min_jerk_acc(local_t / self.move_time)
         if local_t >= self.move_time:
-            ds = 0.0
+            ds = dds = 0.0
         q = start + (goal - start) * s
         qd = (goal - start) * ds / self.move_time
-        return Reference(q, qd, goal_index)
+        qdd = (goal - start) * dds / self.move_time**2
+        return Reference(q, qd, goal_index, qdd)

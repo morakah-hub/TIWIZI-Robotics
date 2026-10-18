@@ -86,12 +86,19 @@ class SimulationEngine:
         return self.data.time
 
     def reset(self, arm_qpos: np.ndarray | None = None) -> None:
-        """Reset to the Menagerie home keyframe (optionally overriding arm joints)."""
+        """Reset to the Menagerie home keyframe (optionally overriding arm joints).
+
+        Position servos start with their setpoint at the joint angles; torque
+        motors start at zero torque (the controller acts before the first step).
+        """
         key = self.model.key("home").id
         mujoco.mj_resetDataKeyframe(self.model, self.data, key)
         if arm_qpos is not None:
             self.data.qpos[self.arm_qpos_adr] = arm_qpos
-            self.data.ctrl[self.arm_actuator_ids] = arm_qpos
+            if self.robot.actuation == "position":
+                self.data.ctrl[self.arm_actuator_ids] = arm_qpos
+        if self.robot.actuation == "torque":
+            self.data.ctrl[self.arm_actuator_ids] = 0.0
         mujoco.mj_forward(self.model, self.data)
 
     def arm_qpos(self) -> np.ndarray:
@@ -104,7 +111,8 @@ class SimulationEngine:
         return self.data.site_xpos[self.ee_site_id].copy()
 
     def set_arm_command(self, ctrl: np.ndarray) -> None:
-        """Send position-servo setpoints to the 7 arm actuators (clipped to ctrlrange)."""
+        """Send arm commands, clipped to ctrlrange: joint-angle setpoints (rad) for
+        position servos, joint torques (Nm) for torque motors."""
         lo, hi = self.ctrl_limits[:, 0], self.ctrl_limits[:, 1]
         self.data.ctrl[self.arm_actuator_ids] = np.clip(ctrl, lo, hi)
 

@@ -1,9 +1,11 @@
-"""MuJoCo-backed prediction model for joint-space MPC on position-servo arms.
+"""MuJoCo-backed prediction model for joint-space MPC (position-servo or torque arms).
 
 State and input
 ---------------
     x = [q, qd]   arm joint positions (rad) and velocities (rad/s), 2 * dof
-    u             arm actuator commands: position-servo *setpoints* (rad).
+    u             arm actuator commands: position-servo *setpoints* (rad), or
+                  joint torques (Nm) for torque-motor actuators (v0.3).
+                  For servos:
                   They are not torques. MuJoCo turns them into a joint torque
                       tau = clip(kp * (u - q) - kd * qd, -f_max, f_max)
 
@@ -106,6 +108,19 @@ def servo_parameters(model: mujoco.MjModel, actuator_ids: np.ndarray) -> ServoPa
     return ServoParameters(kp=kp, kd=-bias[:, 2].copy(), force_limits=force, ctrl_limits=ctrl)
 
 
+def is_torque_motor(model: mujoco.MjModel, actuator_ids: np.ndarray) -> bool:
+    """True if every actuator is a direct joint-torque motor (gain 1, no bias, no dynamics)."""
+    ids = np.asarray(actuator_ids)
+    return bool(
+        np.all(model.actuator_gaintype[ids] == mujoco.mjtGain.mjGAIN_FIXED)
+        and np.allclose(model.actuator_gainprm[ids, 0], 1.0)
+        and np.all(model.actuator_biastype[ids] == mujoco.mjtBias.mjBIAS_NONE)
+        and np.all(model.actuator_dyntype[ids] == mujoco.mjtDyn.mjDYN_NONE)
+        and np.all(model.actuator_trntype[ids] == mujoco.mjtTrn.mjTRN_JOINT)
+        and np.allclose(model.actuator_gear[ids, 0], 1.0)
+    )
+
+
 def jacobians_plausible(A: np.ndarray, B: np.ndarray) -> bool:
     """False for Jacobians no physical arm interval could produce (finite
     differences straddling a discontinuity, NaN)."""
@@ -171,7 +186,14 @@ class MuJoCoPredictionModel:
         self.substeps = substeps
         self.method = method
         self.eps = eps
-        self.servo = servo_parameters(model, self.actuator_ids)
+        # Position servos: servo gains are needed by the servo MPC. Torque motors:
+        # u is the joint torque itself, so only the limits matter.
+        self.actuation = "torque" if is_torque_motor(model, self.actuator_ids) else "position"
+        self.servo = servo_parameters(model, self.actuator_ids) if self.actuation == "position" else None
+        force = model.actuator_forcerange[self.actuator_ids].copy()
+        force[~model.actuator_forcelimited[self.actuator_ids].astype(bool)] = [-np.inf, np.inf]
+        self.force_limits = force
+        self.ctrl_limits = model.actuator_ctrlrange[self.actuator_ids].copy()
 
         nx = 2 * model.nv + model.na
         self._A1 = np.zeros((nx, nx))

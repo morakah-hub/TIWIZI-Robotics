@@ -348,7 +348,7 @@ class JointMPCController(Controller):
     def using_fallback(self) -> bool:
         return self._using_fallback
 
-    def compute(self, q, qd, q_ref, qd_ref, dt, t=None):
+    def compute(self, q, qd, q_ref, qd_ref, dt, t=None, qdd_ref=None):
         t = self._t if t is None else t
         # The fallback runs every physics step so it is warm when it takes over.
         fallback_ctrl = self.fallback.compute(q, qd, q_ref, qd_ref, dt, t=t)

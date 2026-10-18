@@ -18,6 +18,7 @@ import osqp
 import yaml
 
 from controllers.mpc import JointMPCController
+from controllers.torque_mpc import TorqueMPCController
 from simulation.engine import PROJECT_ROOT
 from simulation.runner import SimulationRunner, load_config
 
@@ -141,7 +142,7 @@ def run_case(cfg: dict, scenario: dict, tol: float) -> tuple[dict, dict]:
         "realtime_factor": float(engine.time / wall),
     }
     ctrl = runner.controller
-    if isinstance(ctrl, JointMPCController):
+    if isinstance(ctrl, (JointMPCController, TorqueMPCController)):
         s = ctrl.stats.summary(ctrl.control_period)
         m |= {
             "control_rate_hz": 1.0 / ctrl.control_period,

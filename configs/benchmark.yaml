@@ -17,6 +17,12 @@ controllers:
   mpc_no_preview:            # MPC that sees only the current reference (like PID)
     type: joint_mpc
     mpc: {reference_preview: false}
+  # Torque actuation (v0.3): a different actuator model, so compare these with
+  # each other; comparisons against the servo controllers mix actuator and controller.
+  torque_ctc:                # computed-torque control, 500 Hz
+    type: torque_ctc
+  torque_mpc:                # torque MPC, 50 Hz, horizon 25
+    type: torque_mpc
 
 # All waypoints are within the joint limits and collision-free at rest
 # (tests/test_mpc.py checks this); contacts along the paths are counted.

@@ -23,9 +23,12 @@ class Controller(ABC):
         qd_ref: np.ndarray,
         dt: float,
         t: float | None = None,
+        qdd_ref: np.ndarray | None = None,
     ) -> np.ndarray:
         """Return actuator commands for the arm given measured and reference state.
 
         `t` is the current simulation time; controllers that schedule work or
         look ahead along the reference (MPC) use it, others may ignore it.
+        `qdd_ref` is the reference acceleration, used by torque-level
+        feedforward (computed-torque control); position-servo controllers ignore it.
         """

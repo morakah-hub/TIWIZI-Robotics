@@ -1,4 +1,4 @@
-# Robotics Lab v0.2 default configuration.
+# Robotics Lab v0.3 default configuration.
 
 environment: table          # environments/<name>.xml: table | empty | obstacles
 
@@ -15,7 +15,11 @@ task:
     right: [-0.7, 0.3, 0.0, -1.8, 0.0, 2.1, 0.4]
 
 controller:
-  type: joint_pid           # joint_pid | joint_mpc  (main.py --controller pid|mpc overrides)
+  # Controller and actuator model (the engine builds the Panda to match):
+  #   joint_pid, joint_mpc   -> Menagerie position servos (ctrl = joint-angle setpoint, rad)
+  #   torque_ctc, torque_mpc -> torque motors (ctrl = joint torque, Nm), same arm otherwise
+  # main.py --controller pid|mpc|ctc|torque_mpc overrides this.
+  type: joint_pid
   # PID gains: used by joint_pid, and by joint_mpc as its fallback controller.
   kp: 0.5                   # outer-loop gains on top of the Menagerie position servos
   ki: 5.0
@@ -47,6 +51,34 @@ controller:
       eps_abs: 1.0e-5
       eps_rel: 1.0e-5
       max_iter: 500           # deterministic bound on solve time (~16 ms); typical solves take 25-40
+      polishing: true
+
+  # Computed-torque control (torque_ctc; also the fallback of torque_mpc).
+  ctc:
+    natural_frequency: 25.0   # rad/s of the error dynamics e'' + 2 zeta wn e' + wn^2 e = 0
+    damping_ratio: 1.0
+
+  # Torque-level MPC (torque_mpc). See controllers/torque_mpc.py.
+  torque_mpc:
+    control_rate_hz: 50       # torque held for 20 ms between updates
+    horizon: 25               # 25 x 20 ms = 0.5 s preview (100 Hz x 30 overran its 10 ms budget under constraints)
+    linearization: power
+    reference_preview: true
+    soft_constraints: true    # slack on position/velocity limits; torque limits are always hard
+    joint_limit_margin: 0.02
+    velocity_limits: null     # null = Franka datasheet values
+    weights:
+      position: 1.0e+5        # stiffer than 1e4: push deflection 12 vs 25 mrad, tracking unchanged
+      velocity: 10.0
+      terminal: 5.0
+      effort: 1.0             # per (torque above gravity hold / torque limit)^2
+      torque_rate: 10.0       # per (torque change / torque limit)^2
+      slack_quadratic: 1.0e+3
+      slack_linear: 1.0e+6    # exact penalty must exceed constraint multipliers (1e5 was too weak at Q = 1e5)
+    solver:
+      eps_abs: 1.0e-5
+      eps_rel: 1.0e-5
+      max_iter: 500
       polishing: true
 
 gripper: 255                # 0 = closed, 255 = open

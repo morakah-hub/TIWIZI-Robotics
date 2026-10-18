@@ -19,15 +19,40 @@ import numpy as np
 import yaml
 
 from controllers.base import Controller
+from controllers.computed_torque import ComputedTorqueController
+from controllers.dynamics import ArmInverseDynamics
 from controllers.mpc import JointMPCController, MPCWeights
 from controllers.pid import JointPIDController
 from controllers.prediction import MuJoCoPredictionModel
+from controllers.torque_mpc import TorqueMPCController, TorqueMPCWeights
+from robots.panda import Panda
 from simulation.engine import PROJECT_ROOT, SimulationEngine
 from tasks.joint_target import JointTargetTask
 
 DEFAULT_CONFIG = PROJECT_ROOT / "configs" / "default.yaml"
 
-CONTROLLER_TYPES = {"joint_pid": "joint_pid", "pid": "joint_pid", "joint_mpc": "joint_mpc", "mpc": "joint_mpc"}
+CONTROLLER_TYPES = {
+    "joint_pid": "joint_pid", "pid": "joint_pid",
+    "joint_mpc": "joint_mpc", "mpc": "joint_mpc",
+    "torque_ctc": "torque_ctc", "ctc": "torque_ctc",
+    "torque_mpc": "torque_mpc",
+}
+# Each controller requires one actuator model; the engine is built to match.
+CONTROLLER_ACTUATION = {"joint_pid": "position", "joint_mpc": "position", "torque_ctc": "torque", "torque_mpc": "torque"}
+
+
+def controller_kind(ctrl_cfg: dict) -> str:
+    kind = CONTROLLER_TYPES.get(ctrl_cfg.get("type", "joint_pid"))
+    if kind is None:
+        raise ValueError(f"Unknown controller type '{ctrl_cfg.get('type')}'. Use one of {sorted(CONTROLLER_TYPES)}")
+    return kind
+
+
+def control_substeps(rate_hz: float, engine: SimulationEngine) -> int:
+    substeps = (1.0 / rate_hz) / engine.dt
+    if abs(substeps - round(substeps)) > 1e-6 or round(substeps) < 1:
+        raise ValueError(f"control_rate_hz={rate_hz} must divide the physics rate {1 / engine.dt:.0f} Hz")
+    return int(round(substeps))
 
 
 def load_config(path: str | Path | None = None) -> dict:
@@ -50,17 +75,13 @@ def build_pid(ctrl_cfg: dict, engine: SimulationEngine) -> JointPIDController:
 def build_mpc(ctrl_cfg: dict, engine: SimulationEngine, reference_preview=None) -> JointMPCController:
     """MPC from config["controller"]["mpc"]; the PID gains in config["controller"] configure its fallback."""
     mpc_cfg = ctrl_cfg.get("mpc", {})
-    rate = float(mpc_cfg.get("control_rate_hz", 50.0))
-    substeps = (1.0 / rate) / engine.dt
-    if abs(substeps - round(substeps)) > 1e-6 or round(substeps) < 1:
-        raise ValueError(f"control_rate_hz={rate} must divide the physics rate {1 / engine.dt:.0f} Hz")
     model = MuJoCoPredictionModel(
         engine.model,
         engine.data,
         engine.arm_qpos_adr,
         engine.arm_dof_adr,
         engine.arm_actuator_ids,
-        substeps=int(round(substeps)),
+        substeps=control_substeps(float(mpc_cfg.get("control_rate_hz", 50.0)), engine),
         method=mpc_cfg.get("linearization", "power"),
     )
     vel = mpc_cfg.get("velocity_limits")
@@ -81,13 +102,56 @@ def build_mpc(ctrl_cfg: dict, engine: SimulationEngine, reference_preview=None) 
     )
 
 
+def build_ctc(ctrl_cfg: dict, engine: SimulationEngine) -> ComputedTorqueController:
+    """Computed-torque baseline from config["controller"]["ctc"] (torque actuation)."""
+    cfg = ctrl_cfg.get("ctc", {})
+    return ComputedTorqueController(
+        ArmInverseDynamics(engine.model, engine.data, engine.arm_qpos_adr, engine.arm_dof_adr),
+        torque_limits=engine.ctrl_limits,
+        natural_frequency=cfg.get("natural_frequency", 25.0),
+        damping_ratio=cfg.get("damping_ratio", 1.0),
+    )
+
+
+def build_torque_mpc(ctrl_cfg: dict, engine: SimulationEngine, reference_preview=None) -> TorqueMPCController:
+    """Torque MPC from config["controller"]["torque_mpc"]; config["controller"]["ctc"] configures its fallback."""
+    cfg = ctrl_cfg.get("torque_mpc", {})
+    model = MuJoCoPredictionModel(
+        engine.model,
+        engine.data,
+        engine.arm_qpos_adr,
+        engine.arm_dof_adr,
+        engine.arm_actuator_ids,
+        substeps=control_substeps(float(cfg.get("control_rate_hz", 50.0)), engine),
+        method=cfg.get("linearization", "power"),
+    )
+    vel = cfg.get("velocity_limits")
+    return TorqueMPCController(
+        model,
+        fallback=build_ctc(ctrl_cfg, engine),
+        horizon=int(cfg.get("horizon", 25)),
+        weights=TorqueMPCWeights(**cfg.get("weights", {})),
+        velocity_limits=np.asarray(vel if vel is not None else engine.robot.velocity_limits, dtype=float),
+        joint_limits=engine.joint_limits,
+        joint_limit_margin=float(cfg.get("joint_limit_margin", 0.02)),
+        soft_constraints=bool(cfg.get("soft_constraints", True)),
+        reference_preview=reference_preview if cfg.get("reference_preview", True) else None,
+        solver_settings=cfg.get("solver"),
+    )
+
+
 def build_controller(ctrl_cfg: dict, engine: SimulationEngine, reference_preview=None) -> Controller:
-    kind = CONTROLLER_TYPES.get(ctrl_cfg.get("type", "joint_pid"))
+    kind = controller_kind(ctrl_cfg)
+    if engine.robot.actuation != CONTROLLER_ACTUATION[kind]:
+        raise ValueError(f"Controller '{kind}' needs {CONTROLLER_ACTUATION[kind]} actuators, "
+                         f"the engine has {engine.robot.actuation}")
     if kind == "joint_pid":
         return build_pid(ctrl_cfg, engine)
     if kind == "joint_mpc":
         return build_mpc(ctrl_cfg, engine, reference_preview)
-    raise ValueError(f"Unknown controller type '{ctrl_cfg.get('type')}'. Use one of {sorted(CONTROLLER_TYPES)}")
+    if kind == "torque_ctc":
+        return build_ctc(ctrl_cfg, engine)
+    return build_torque_mpc(ctrl_cfg, engine, reference_preview)
 
 
 @dataclass
@@ -108,7 +172,8 @@ class RunLog:
 class SimulationRunner:
     def __init__(self, config: dict):
         self.config = config
-        self.engine = SimulationEngine(config.get("environment", "table"))
+        actuation = CONTROLLER_ACTUATION[controller_kind(config["controller"])]
+        self.engine = SimulationEngine(config.get("environment", "table"), Panda(actuation=actuation))
 
         task_cfg = config["task"]
         waypoints = task_cfg["waypoints"]
@@ -144,7 +209,7 @@ class SimulationRunner:
         """Advance one control + physics step."""
         e = self.engine
         ref = self.task.reference(e.time)
-        ctrl = self.controller.compute(e.arm_qpos(), e.arm_qvel(), ref.q, ref.qd, e.dt, t=e.time)
+        ctrl = self.controller.compute(e.arm_qpos(), e.arm_qvel(), ref.q, ref.qd, e.dt, t=e.time, qdd_ref=ref.qdd)
         e.set_arm_command(ctrl)
         e.set_target_marker(self.waypoint_ee[ref.waypoint_index])
         e.step()

@@ -1,6 +1,10 @@
-"""Run benchmark scenarios for MPC config variants (overrides of controller.mpc).
+"""Run benchmark scenarios for controller config variants.
 
-    python tools/sweep_mpc_variants.py <scenario>[,<scenario>...] '<name>=<json override>' ...
+    python tools/sweep_mpc_variants.py <scenario>[,...] '<name>=<json>' ...
+
+The JSON is merged into config["controller"] of the benchmark controller named by
+its optional "_controller" key (default "mpc"), e.g.
+    'n10={"mpc": {"horizon": 10}}'   or   't50={"_controller": "torque_mpc", "torque_mpc": {"control_rate_hz": 50}}'
 """
 
 import json
@@ -20,10 +24,10 @@ scenarios = sys.argv[1].split(",")
 for arg in sys.argv[2:]:
     name, override = arg.split("=", 1)
     for sc in scenarios:
-        ctrl = override_ctrl = json.loads(override)
+        ctrl = json.loads(override)
         controller = ctrl.pop("_controller", "mpc")
         cfg = scenario_config(base, bench, controller, sc)
-        cfg["controller"]["mpc"] = deep_merge(cfg["controller"].get("mpc", {}), ctrl)
+        cfg["controller"] = deep_merge(cfg["controller"], ctrl)
         m, _ = run_case(cfg, bench["scenarios"][sc], 0.002)
         print(f"{sc:11s} {name:22s} rms {1e3 * m['rms_error_rad']:7.3f} max {1e3 * m['max_error_rad']:7.2f} mrad "
               f"sat {m['torque_saturation_fraction']:.2f} v-viol {m['velocity_limit_violation_steps']:4d} "
