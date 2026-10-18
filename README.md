@@ -12,6 +12,11 @@ built-in interactive viewer shows the result.
   torque MPC, Cartesian (x, y, z) reaching via inverse kinematics, a four-way
   controller comparison, and a fix to the v0.2 MPC's fallback recovery
   (see [v0.3](#v03-torque-control-torque-mpc-and-cartesian-reaching)).
+- **v0.4:** feasibility-checked trajectory generation (automatic time scaling to
+  speed/acceleration/jerk/torque limits), a root-cause analysis of the torque MPC's
+  fast-motion results, constraint-violation reporting and tightening, an offset-free
+  torque MPC with a disturbance observer, and end-effector orientation metrics
+  (see [v0.4](#v04-feasible-trajectories-constraint-diagnostics-disturbance-rejection)).
 
 All motion is produced by MuJoCo physics: the controller sends commands to the
 Panda's actuators and `mj_step` integrates the dynamics. Joint positions are
@@ -71,10 +76,10 @@ and the scroll wheel zooms. Space pauses. Double-click a body to select it, then
 Ctrl + right-drag pushes it with a force; the controller will pull it back. Tab
 and Shift+Tab toggle the side panels.
 
-## Compare PID and MPC (headless benchmark)
+## Compare controllers (headless benchmark)
 
 ```powershell
-.\.venv\Scripts\python.exe benchmark.py                                     # everything (~6 min)
+.\.venv\Scripts\python.exe benchmark.py                                     # everything (~15 min)
 .\.venv\Scripts\python.exe benchmark.py --controllers pid torque_mpc --scenarios demo push
 ```
 
@@ -93,12 +98,62 @@ sideways force pushes the hand for 1 s). v0.3 adds `reach` (Cartesian targets
 through IK, one out of reach) and `demo_mismatch` (model-based controllers get
 robot masses and inertias 15% too low), plus the torque controllers. Each result
 records its actuator model. The table prints joint and end-effector errors, peak
-speed relative to the limit, saturation, solver timing and fallbacks.
+speed relative to the limit, saturation, solver timing and fallbacks. v0.4 adds
+`fast_feasible`, `wrist_feasible` and `wrist_feasible_dsc` (the same poses with
+feasibility-checked timing, identical for every controller), the controllers
+`torque_ctc_dob` and `torque_mpc` (v0.4; `torque_mpc_v03` is the v0.3 one), orientation
+error, reference feasibility, predicted vs actual violations, and the plots
+`velocity_ratio.png` and `orientation.png`. `configs/benchmark_robustness.yaml` sweeps model
+mass errors (-25% to +25%), push directions and sensor noise for the torque controllers.
 
 ## Run the tests
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests -v                  # 85 tests, ~30 s
+.\.venv\Scripts\python.exe -m pytest tests -v                  # 122 tests, ~2 min
+```
+
+## v0.4: feasible trajectories, constraint diagnostics, disturbance rejection
+
+Full report: [`docs/research/v0.4-results.md`](docs/research/v0.4-results.md); development log:
+[`docs/research/v0.4-worklog.md`](docs/research/v0.4-worklog.md).
+
+**Why torque MPC "lost" to CTC on `fast`/`wrist` in v0.3:** those reference trajectories ask
+joint 7 for 1.43x its speed limit. CTC follows them and breaks the limit; the MPC enforces it
+and therefore must lag (no speed-limited controller can do better than ~147 / ~304 mrad there).
+Without the speed limit, or with feasible timing, the torque MPC tracks to < 0.05 mrad.
+
+**Feasibility-checked trajectories** (`tasks/trajectory.py`, `task.trajectory` in the configs):
+each move takes at least `move_time` and is lengthened automatically to respect 90% of the
+datasheet speed limits, 50% of the acceleration limits, a jerk limit and an 80% torque budget
+(inverse dynamics). `main.py` prints which moves were lengthened and why; impossible moves are
+reported (`Infeasible trajectory: joint 2 needs 35.2 Nm just to hold against gravity ...`).
+Profiles: `min_jerk` (default) or `double_s` (jerk-limited, cruises at the speed limit). Remove
+the `trajectory` section to get the unchecked v0.3 timing.
+
+**Disturbance observer / offset-free torque MPC** (`controllers/disturbance.py`): estimates the
+unknown joint torque (pushes, payload, wrong masses) from measured motion and the applied torque.
+On by default for `torque_mpc`, optional for `ctc` (`ctc.disturbance_observer.enabled: true`).
+The torque MPC also keeps 0.5% below the speed limit (`velocity_margin`), which removed every
+actual speed-limit violation.
+
+| max joint error (mrad) | CTC (v0.3) | CTC + observer | torque MPC v0.3 | torque MPC v0.4 |
+|---|---|---|---|---|
+| wrist poses, feasible timing | 0.16 | 0.16 | 0.0053 | 0.0053 |
+| 30 N push on the hand | 35.2 | **3.14** | 12.1 | 3.62 |
+| model masses 25% too low | 9.09 | **0.84** | 3.44 | 0.95 |
+| model masses 25% too high | 6.20 | **0.54** | 2.61 | 0.69 |
+| `fast` (infeasible reference): peak speed / limit | 1.43x | 1.43x | 1.0006x | **0.9955x** |
+
+CTC with the observer rejects disturbances slightly better than the offset-free MPC; the MPC
+tracks nominal motion more accurately and respects the speed limits. The benchmark now also
+reports reference feasibility, predicted vs actual constraint violations (size, duration,
+integral), solver slack, and end-effector orientation error.
+
+```powershell
+.\.venv\Scripts\python.exe main.py --controller torque_mpc                              # v0.4 torque MPC
+.\.venv\Scripts\python.exe benchmark.py --config configs\benchmark_robustness.yaml     # mass-error / push / noise sweep
+.\.venv\Scripts\python.exe tools\diagnose_torque_mpc.py baseline no_vlimit slow        # the fast/wrist investigation
+.\.venv\Scripts\python.exe tools\profile_mpc.py                                        # MPC timing at 50/100 Hz
 ```
 
 ## v0.3: torque control, torque MPC and Cartesian reaching
@@ -285,13 +340,22 @@ retried blindly.
 
 ## Known limitations and next steps
 
-v0.3 status (details in the report):
+v0.4 status (details in `docs/research/v0.4-results.md`):
 
-- The model-based controllers are only as good as their model: with masses 15%
-  off, torque MPC goes from 2.8 urad to 1.9 mrad and computed torque to 5 mrad.
-- Torque-level controllers have no integral action or disturbance observer
-  (12-35 mrad under the 30 N push, against 2-3 mrad for the stiff servos).
-- Both MPCs are linear MPC (one linearization per update), not nonlinear MPC.
+- Both MPCs are linear MPC (one linearization per update), not nonlinear MPC. The
+  open-loop prediction error reaches ~2-5e-2 rad at the end of the 0.5 s horizon, so
+  late-horizon constraint predictions are approximate; soft constraints give no guarantee.
+- The disturbance observer differentiates measured velocity; it was tested only with
+  simulated Gaussian noise. With noise the torque MPC is more noise-sensitive than CTC.
+- 100 Hz torque MPC with a 0.5 s horizon does not fit its 10 ms budget in Python/OSQP;
+  50 Hz does (p99 ~10 ms). Wall-clock timing varies 2-3x between runs.
+- Model mismatch was tested as uniform mass/inertia scaling only.
+
+v0.3 status:
+
+- (Fixed in v0.4 by the disturbance observer, see above.) The model-based controllers were
+  only as good as their model: with masses 15% off, torque MPC went from 2.8 urad to 1.9 mrad
+  and computed torque to 5 mrad; without an observer they deflect 12-35 mrad under a 30 N push.
 - Reaching uses position-only IK with straight joint-space motion; obstacles
   are detected, not avoided.
 - The v0.2 servo MPC still saturates on 13-25% of physics steps at speed and
@@ -325,6 +389,7 @@ main.py                  CLI entry point (viewer or headless)
 configs/default.yaml     environment, waypoints, timing, PID gains, MPC settings
 configs/benchmark.yaml   benchmark scenarios and controller variants
 configs/reach.yaml       Cartesian reaching targets (extends default.yaml)
+configs/benchmark_robustness.yaml  v0.4 mass-error / disturbance / noise sweep
 benchmark.py             CLI: headless controller comparison
 environments/*.xml       scenes (table, empty, obstacles) with a robot_mount site and target marker
 robots/panda.py          Panda description and model loading; position-servo or torque-motor variant
@@ -338,13 +403,15 @@ controllers/mpc.py       receding-horizon setpoint MPC (OSQP) with PID fallback
 controllers/torque_mpc.py  torque MPC (OSQP) with computed-torque fallback
 controllers/computed_torque.py  computed-torque baseline controller
 controllers/dynamics.py  MuJoCo inverse dynamics on scratch data
+controllers/disturbance.py  joint-torque disturbance observer (v0.4)
 simulation/kinematics.py FK, Jacobian, damped least-squares IK, collision checks
 simulation/benchmark.py  benchmark scenarios, metrics, CSV/JSON/plots
-tasks/joint_target.py    minimum-jerk trajectories through joint waypoints
+tasks/joint_target.py    joint-waypoint task (fixed or feasibility-checked timing)
+tasks/trajectory.py      min-jerk / double-S timing, time scaling, feasibility checks (v0.4)
 tasks/reach.py           Cartesian (x, y, z) target reaching via IK
-tests/                   test_simulation (v0.1), test_mpc (v0.2), test_torque, test_reach, test_benchmark_v03
-tools/                   MPC audit, profiling, timing and parameter-sweep scripts
-docs/research/           v0.3 report, worklog, benchmark CSV and figures
+tests/                   test_simulation (v0.1), test_mpc (v0.2), test_torque, test_reach, test_benchmark_v03, test_trajectory, test_v04
+tools/                   MPC audit, diagnostics, profiling, timing, sweep and plotting scripts
+docs/research/           v0.3 and v0.4 reports, worklogs, benchmark CSVs and figures
 ```
 
 `tasks/pick_place.py` is a placeholder for a later version.
