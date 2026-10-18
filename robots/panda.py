@@ -28,6 +28,11 @@ EE_SITE_OFFSET = (0.0, 0.0, 0.1034)
 # Menagerie "home" keyframe for the arm joints.
 HOME_QPOS = np.array([0.0, 0.0, 0.0, -1.57079, 0.0, 1.57079, -0.7853])
 
+# Maximum joint speeds (rad/s) from the Franka Emika Panda datasheet. The
+# Menagerie MJCF does not model them; the MPC uses them as constraints and the
+# benchmark reports violations.
+VELOCITY_LIMITS = np.array([2.1750, 2.1750, 2.1750, 2.1750, 2.6100, 2.6100, 2.6100])
+
 
 @dataclass(frozen=True)
 class Panda:
@@ -39,6 +44,7 @@ class Panda:
     base_body: str = BASE_BODY
     ee_site: str = EE_SITE
     home_qpos: tuple[float, ...] = tuple(HOME_QPOS)
+    velocity_limits: tuple[float, ...] = tuple(VELOCITY_LIMITS)
 
     @property
     def dof(self) -> int:

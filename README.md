@@ -1,9 +1,13 @@
 # Robotics Lab
 
-A modular robotics simulation platform built on MuJoCo and Python. **v0.1** runs
-a physically simulated Franka Emika Panda (7-DOF) on a table. A closed-loop
-joint controller moves the arm smoothly between three joint configurations, and
-MuJoCo's built-in interactive viewer shows the result.
+A modular robotics simulation platform built on MuJoCo and Python. It runs a
+physically simulated Franka Emika Panda (7-DOF) on a table. A closed-loop joint
+controller moves the arm smoothly between joint configurations, and MuJoCo's
+built-in interactive viewer shows the result.
+
+- **v0.1:** joint-space PID outer loop on the Panda's position servos.
+- **v0.2:** joint-space model predictive control (MPC) solved with OSQP, a
+  MuJoCo-derived prediction model, and a reproducible PID vs MPC benchmark.
 
 All motion is produced by MuJoCo physics: the controller sends commands to the
 Panda's actuators and `mj_step` integrates the dynamics. Joint positions are
@@ -36,12 +40,21 @@ A MuJoCo window opens. The arm cycles home → left → right → home, taking 3
 per move and holding each pose for 1 s. The red sphere marks where the
 fingertips are heading. Close the window to exit.
 
+Choose the controller (default: `controller.type` in `configs/default.yaml`, which is PID):
+
+```powershell
+.\.venv\Scripts\python.exe main.py --controller mpc                    # model predictive control, 50 Hz
+.\.venv\Scripts\python.exe main.py --controller mpc --control-rate 100 # MPC at 100 Hz
+.\.venv\Scripts\python.exe main.py --controller pid                    # v0.1 PID
+```
+
 Other options:
 
 ```powershell
 .\.venv\Scripts\python.exe main.py --duration 20                      # stop after 20 simulated seconds
 .\.venv\Scripts\python.exe main.py --environment empty                 # robot on the floor, no table
 .\.venv\Scripts\python.exe main.py --headless --duration 12            # no window; print a tracking summary
+.\.venv\Scripts\python.exe main.py --headless --controller mpc         # ... plus MPC solver statistics
 .\.venv\Scripts\python.exe main.py --config configs\default.yaml       # explicit config file
 ```
 
@@ -50,17 +63,192 @@ and the scroll wheel zooms. Space pauses. Double-click a body to select it, then
 Ctrl + right-drag pushes it with a force; the controller will pull it back. Tab
 and Shift+Tab toggle the side panels.
 
+## Compare PID and MPC (headless benchmark)
+
+```powershell
+.\.venv\Scripts\python.exe benchmark.py                                     # everything (~5 min)
+.\.venv\Scripts\python.exe benchmark.py --controllers pid mpc --scenarios demo push
+```
+
+Each controller variant runs each scenario from the same initial state, with
+the same robot model, environment and reference trajectory
+(`configs/benchmark.yaml`). Results go to `results/benchmark_<timestamp>/`:
+`results.json` (all metrics, settings and library versions), `results.csv`, and
+`tracking_error.png` / `summary.png` (if matplotlib is installed). All metrics
+are measured on the simulated robot at every physics step.
+
+Scenarios: `demo` (the v0.1 motion), `fast` (1 s moves; the reference exceeds
+the joint speed limits), `wrist` (large moves on the 12 Nm wrist joints; the
+reference also exceeds their speed limits), `near_limits` (poses 0.08-0.10 rad
+from joint limits, long base swings), and `push` (hold still while a 30 N
+sideways force pushes the hand for 1 s).
+
 ## Run the tests
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests -v
 ```
 
+## MPC design (v0.2)
+
+`controllers/mpc.py` solves a finite-horizon quadratic program with OSQP at
+every control update (default 50 Hz, horizon 15 = 0.3 s), using the latest
+measured joint state. It applies the first command, holds it until the next
+update, and repeats. Between updates the physics runs at 500 Hz.
+
+**What is optimized.** The Panda's arm actuators are MuJoCo *position servos*:
+the command is a joint-angle setpoint `u` (rad), and MuJoCo produces the torque
+`tau = kp (u - q) - kd qd` (kd/kp = 0.1), clipped to 87 Nm (joints 1-4) or 12
+Nm (joints 5-7). The MPC optimizes the setpoints, not torques. Torque appears
+in the cost and constraints through that servo law.
+
+**Prediction model** (`controllers/prediction.py`). The model is linearized
+from MuJoCo at every update: one-step Jacobians from `mjd_transitionFD`,
+composed over the 10 physics steps of a control interval, plus a drift term
+from a real MuJoCo rollout, so the model is exact at the current state. It runs
+on private copies of the simulation data and never touches the live state. It
+also never sees applied external forces, which a real controller couldn't
+measure. Validation (`tests/test_mpc.py`): with torques inside the force limits,
+predictions match MuJoCo to ~1e-6 rad over 0.4 s.
+
+**Cost:** joint-position and joint-velocity tracking (with reference preview
+over the horizon), effort (sustained servo torque beyond gravity compensation,
+normalized by the torque limit), and setpoint change between updates.
+
+**Constraints:**
+
+| constraint | type | notes |
+|---|---|---|
+| command (setpoint) limits = actuator `ctrlrange` | hard | joint-angle units |
+| setpoint slew: abs(u[k] - u[k-1]) <= v_max * Ts | hard | keeps the setpoint from outrunning the joint speed limit |
+| joint position limits minus 0.02 rad margin | soft | |
+| joint velocity limits (Franka datasheet) | soft | not in the MuJoCo model; from `robots/panda.py` |
+| sustained torque <= 95% of force range | soft | torque at the end of each interval |
+
+"Soft" constraints use slack variables with an exact-penalty weight, so the QP
+stays feasible from any measured state (set `soft_constraints: false` for hard
+constraints). Every weight, limit, rate and solver setting is in
+`configs/default.yaml` under `controller.mpc`.
+
+**Fallback.** If an update fails (OSQP not solved, iteration budget exceeded,
+non-finite or implausible model data, any exception), the controller hands
+over to the v0.1 PID until the next successful update. The PID runs in the
+background every step, so it is warm when it takes over. The OSQP iteration
+budget (`max_iter: 500`, about 16 ms) bounds the solve time deterministically.
+Benchmarks stay reproducible because no wall-clock timeout is involved.
+
+**Physical limits not enforced predictively:** the ~1 ms torque spike at each
+setpoint step (MuJoCo clips it; see below), torque *between* interval ends,
+joint acceleration and jerk limits (Franka datasheet), self-collision and
+collision with the environment, and finger dynamics (frozen).
+
+## Benchmark results (v0.2)
+
+Measured on 2026-10-17 (Windows 11, Intel CPU, Python 3.13.7, MuJoCo 3.16.0,
+OSQP 1.1.3) with `benchmark.py` at default settings. Errors are in mrad
+(1 mrad = 0.001 rad); solve = OSQP time per update; update = full MPC update
+(linearization + QP); overruns = updates slower than the control period;
+v-viol = physics steps above a joint speed limit; sat = share of physics steps
+with an arm actuator at its force limit. No scenario had joint-limit
+violations, contacts or NaNs.
+
+| scenario | controller | RMS err | max err | RMS torque (Nm) | sat | v-viol | solve mean / p95 (ms) | update p95 (ms) | overruns | fallbacks / updates |
+|---|---|---|---|---|---|---|---|---|---|---|
+| demo | PID | **0.27** | **3.4** | 15.7 | 0.00 | 0 | - | - | - | - |
+| demo | MPC 50 Hz | 1.06 | 7.8 | 16.4 | 0.21 | 0 | 2.4 / 3.1 | 4.5 | 0 | 1 / 600 |
+| demo | MPC 100 Hz | 0.66 | 6.4 | 16.2 | 0.07 | 0 | 2.4 / 3.1 | 4.3 | 2 | 0 / 1200 |
+| fast | PID | **0.65** | **3.0** | 16.2 | 0.00 | 354 (1.43x v_max) | - | - | - | - |
+| fast | MPC 50 Hz | 25.2 | 300 | 18.4 | 0.13 | **194 (1.06x)** | 3.5 / 7.2 | 8.7 | 0 | 0 / 300 |
+| wrist | PID | **0.34** | **3.4** | 13.8 | 0.00 | 430 | - | - | - | - |
+| wrist | MPC 50 Hz | 1.67 | 24.9 | 14.9 | 0.10 | 473 | 11.6 / 17.7 | 19.0 | 5 | **275 / 450** |
+| near_limits | PID | **0.25** | **3.4** | 12.0 | 0.00 | 0 | - | - | - | - |
+| near_limits | MPC 50 Hz | 1.34 | 10.8 | 15.4 | 0.23 | 52 | 2.5 / 3.2 | 4.5 | 0 | 0 / 900 |
+| push | PID | 0.63 | 3.4 | 14.6 | 0.00 | 0 | - | - | - | - |
+| push | MPC 50 Hz | **0.51** | **2.0** | 14.6 | 0.00 | 0 | 2.4 / 3.0 | 4.4 | 0 | 0 / 200 |
+
+All 20 controller/scenario combinations, including `mpc_100hz` and
+`mpc_no_preview` everywhere, are in `results.csv` from a benchmark run.
+
+How to read it:
+
+- **PID tracks moving references more tightly** in every motion scenario. MPC
+  at 50 Hz has 3-8x the max error. The cause is structural: the servo setpoint
+  changes in 20 ms steps, and the stiff servos turn each step into a ~1 ms
+  torque spike that MuJoCo clips (21% of physics steps in `demo`). The linear
+  model doesn't capture that, so MPC lags slightly behind its own plan.
+  100 Hz roughly halves the clipping and lowers the error.
+- **MPC is better at rest and against disturbances.** During every hold its
+  error falls to ~1e-10 mrad, against ~1e-3 mrad for PID's slowly decaying
+  integrator (see `tracking_error.png`). It also has no start-up sag. In `push`,
+  MPC's max error is 2.0 vs 3.4 mrad, and it is back at the setpoint ~0.7 s
+  after the push ends, while PID takes several seconds.
+- **MPC respects speed limits that PID ignores.** In `fast`, the reference
+  needs 1.4x the joint speed limits. PID follows it, reaching 1.43x v_max. MPC
+  keeps to 1.06x v_max and accepts a large tracking error (0.3 rad) to do so.
+  That is the intended trade-off, not a tracking failure.
+- **The wrist scenario is MPC's main failure mode.** The reference exceeds the
+  wrist speed limits, and catching up saturates several 12 Nm and 87 Nm
+  actuators at once. Those QPs hit the iteration budget, so 61% of updates fall
+  back to PID. The arm stays safe and on track (PID takes over), but this is
+  not a successful MPC run.
+- **Timing:** typical updates take 3.5-4.5 ms of a 20 ms budget (10 ms at 100
+  Hz). Real-time factor is ~4.5x at 50 Hz, versus ~30x for PID. MPC with
+  reference preview beat the no-preview variant on max error in `demo` (7.8 vs
+  15.2 mrad) and was about equal elsewhere.
+
+## MPC design notes (what was tried)
+
+These measured alternatives were rejected. They are recorded so they aren't
+retried blindly.
+
+- **Torque limit at the start of each interval:** physically valid, but the
+  setpoint-step spike then caps the wrist at 0.29 rad/s. Replaced by the
+  sustained (end-of-interval) torque.
+- **Linearizing through the force clip at the next planned command:** more
+  accurate in gentle motion (max error 5.3 vs 7.8 mrad at 50 Hz, 2.7 mrad at
+  100 Hz). The clipped linearization is locally unstable under gravity,
+  however, and the closed loop diverged in `fast` (10x v_max). A
+  first-interval-only variant also diverged.
+- **Offset-free disturbance estimation** (full-state or input disturbance):
+  worse tracking in every test (e.g. 20 vs 7.8 mrad), so it ships disabled
+  (`disturbance_gain: 0`).
+- **Position weight 1e5:** the loop went unstable (model mismatch exceeds the
+  stability margin).
+- **Composing the full 18-state Jacobian:** the finger joints sit on their
+  joint limit, and finite differences across it produced a spectral radius of
+  1e22. Only the arm block is composed now. At the actuator force-clip boundary
+  the one-step map is discontinuous under `implicitfast`. There the model uses
+  Jacobians of a force-unlimited model copy, and any remaining implausible model
+  triggers the fallback.
+
+## Known limitations and next steps
+
+- MPC tracks moving references less tightly than the well-tuned PID on these
+  servos (see results). Next steps: run MPC at 100 Hz by default once timing
+  margins are confirmed. Or drive the arm with torque actuators (changed via
+  MjSpec, keeping the vendored XML), which removes the setpoint-step spikes and
+  makes the linear model far more accurate.
+- Step references and large over-speed references need ~700-1800 OSQP
+  iterations, more than the real-time budget, so they fall back to PID. A
+  condensed QP formulation, or an active-set or interior-point QP solver, would
+  be worth benchmarking.
+- Constraints not enforced predictively: setpoint-step torque spikes, torque
+  between interval ends, acceleration and jerk limits, collisions. Torque
+  limits are still enforced physically by MuJoCo's force clip.
+- The model linearizes once per update around the current state (gravity and
+  inertia vary only to first order across the 0.3 s horizon), and the fingers
+  are frozen.
+- Wall-clock timing is measured in Python on a desktop OS and includes
+  occasional scheduler hiccups. Headless runs are not real-time constrained;
+  the viewer runs in real time.
+
 ## Project layout
 
 ```
 main.py                  CLI entry point (viewer or headless)
-configs/default.yaml     environment, waypoints, timing, controller gains
+configs/default.yaml     environment, waypoints, timing, PID gains, MPC settings
+configs/benchmark.yaml   benchmark scenarios and controller variants
+benchmark.py             CLI: headless PID vs MPC comparison
 environments/*.xml       scenes (table, empty, obstacles) with a robot_mount site and target marker
 robots/panda.py          Panda description: joint/actuator names, home pose, model loading
 robots/models/franka_emika_panda/   official MuJoCo Menagerie model (unmodified, see SOURCE.txt)
@@ -68,12 +256,15 @@ simulation/engine.py     builds the scene (environment + robot via MjSpec), step
 simulation/runner.py     control loop: task -> controller -> actuators -> mj_step; viewer and headless modes
 controllers/base.py      controller interface
 controllers/pid.py       joint-space PID outer loop on the Panda's position servos
+controllers/prediction.py  MuJoCo-linearized prediction model for the arm
+controllers/mpc.py       receding-horizon MPC (OSQP) with PID fallback
+simulation/benchmark.py  benchmark scenarios, metrics, CSV/JSON/plots
 tasks/joint_target.py    minimum-jerk trajectories through joint waypoints
-tests/test_simulation.py automated tests
+tests/test_simulation.py v0.1 tests
+tests/test_mpc.py        v0.2 tests: prediction model, MPC, fallback, switching, benchmark
 ```
 
-`controllers/mpc.py`, `tasks/reach.py` and `tasks/pick_place.py` are
-placeholders for later versions.
+`tasks/reach.py` and `tasks/pick_place.py` are placeholders for later versions.
 
 ## Model source and license
 

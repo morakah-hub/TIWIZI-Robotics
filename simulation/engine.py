@@ -108,6 +108,17 @@ class SimulationEngine:
         lo, hi = self.ctrl_limits[:, 0], self.ctrl_limits[:, 1]
         self.data.ctrl[self.arm_actuator_ids] = np.clip(ctrl, lo, hi)
 
+    def arm_actuator_force(self) -> np.ndarray:
+        """Torque produced by each arm actuator in the last step (after force-range clipping)."""
+        return self.data.actuator_force[self.arm_actuator_ids].copy()
+
+    def apply_external_force(self, body: str, force: np.ndarray) -> None:
+        """Push a body with a world-frame force (N) at its center of mass, e.g. as a test disturbance."""
+        self.data.xfrc_applied[self.model.body(body).id, :3] = force
+
+    def clear_external_forces(self) -> None:
+        self.data.xfrc_applied[:] = 0.0
+
     def set_gripper(self, value: float) -> None:
         self.data.ctrl[self.gripper_actuator_id] = value
 

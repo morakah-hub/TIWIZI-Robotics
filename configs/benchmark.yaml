@@ -1,0 +1,70 @@
+# Controller benchmark (benchmark.py). Every controller runs every scenario
+# from the same initial state, with the same robot model, environment and
+# reference trajectory. Controller settings start from configs/default.yaml and
+# are overridden per entry below.
+
+environment: table
+gripper: 255
+
+controllers:
+  pid:
+    type: joint_pid
+  mpc:                       # default MPC: 50 Hz, horizon 15, reference preview
+    type: joint_mpc
+  mpc_100hz:
+    type: joint_mpc
+    mpc: {control_rate_hz: 100, horizon: 15, solver: {max_iter: 250}}
+  mpc_no_preview:            # MPC that sees only the current reference (like PID)
+    type: joint_mpc
+    mpc: {reference_preview: false}
+
+# All waypoints are within the joint limits and collision-free at rest
+# (tests/test_mpc.py checks this); contacts along the paths are counted.
+scenarios:
+  demo:                      # the v0.1 demonstration: home -> left -> right -> home
+    move_time: 3.0
+    hold_time: 1.0
+    waypoints:
+      home:  [0.0, 0.0, 0.0, -1.57079, 0.0, 1.57079, -0.7853]
+      left:  [0.7, 0.2, 0.0, -2.0, 0.0, 2.2, 1.2]
+      right: [-0.7, 0.3, 0.0, -1.8, 0.0, 2.1, 0.4]
+
+  fast:                      # same poses, 1 s moves: the reference exceeds the joint speed limits
+    move_time: 1.0
+    hold_time: 1.0
+    waypoints:
+      home:  [0.0, 0.0, 0.0, -1.57079, 0.0, 1.57079, -0.7853]
+      left:  [0.7, 0.2, 0.0, -2.0, 0.0, 2.2, 1.2]
+      right: [-0.7, 0.3, 0.0, -1.8, 0.0, 2.1, 0.4]
+
+  wrist:                     # large moves on the 12 Nm wrist joints (5-7)
+    move_time: 2.0
+    hold_time: 1.0
+    waypoints:
+      home:    [0.0, 0.0, 0.0, -1.57079, 0.0, 1.57079, -0.7853]
+      wrist_a: [0.0, 0.0, 0.0, -1.57079, 1.5, 1.0, 2.0]
+      wrist_b: [0.0, 0.0, 0.0, -1.57079, -1.5, 2.6, -2.0]
+
+  near_limits:               # poses 0.08-0.10 rad from joint limits, long base swings
+    move_time: 5.0
+    hold_time: 1.0
+    waypoints:
+      home:    [0.0, 0.0, 0.0, -1.57079, 0.0, 1.57079, -0.7853]
+      limit_a: [2.8, -0.3, 0.0, -2.95, 0.0, 3.65, 2.8]
+      limit_b: [-2.8, 0.3, 0.0, -0.15, 0.0, 1.0, -2.8]
+
+  push:                      # hold home while the hand is pushed sideways
+    move_time: 1.0
+    hold_time: 5.0
+    duration: 4.0
+    waypoints:
+      home:  [0.0, 0.0, 0.0, -1.57079, 0.0, 1.57079, -0.7853]
+      home2: [0.0, 0.0, 0.0, -1.57079, 0.0, 1.57079, -0.7853]
+    disturbance:
+      body: hand
+      force: [0.0, 30.0, 0.0]  # N, world frame
+      start: 1.0
+      end: 2.0
+
+metrics:
+  settle_tolerance: 0.002    # rad, max joint error to count as settled

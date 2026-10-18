@@ -42,7 +42,7 @@ class JointPIDController(Controller):
     def reset(self) -> None:
         self.integral[:] = 0.0
 
-    def compute(self, q, qd, q_ref, qd_ref, dt):
+    def compute(self, q, qd, q_ref, qd_ref, dt, t=None):
         error = q_ref - q
         # Clamp the integral's contribution (rad of setpoint offset) for anti-windup.
         self.integral += error * dt

@@ -4,7 +4,10 @@ Each physics step (model.opt.timestep):
   1. read measured arm state from MjData
   2. task produces the joint reference for the current time
   3. controller turns (reference, measurement) into actuator commands
+     (the MPC re-solves only every control period and holds its command between)
   4. mj_step integrates the dynamics
+
+The controller is chosen by config["controller"]["type"]: joint_pid or joint_mpc.
 """
 
 import threading
@@ -15,16 +18,76 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from controllers.base import Controller
+from controllers.mpc import JointMPCController, MPCWeights
 from controllers.pid import JointPIDController
+from controllers.prediction import MuJoCoPredictionModel
 from simulation.engine import PROJECT_ROOT, SimulationEngine
 from tasks.joint_target import JointTargetTask
 
 DEFAULT_CONFIG = PROJECT_ROOT / "configs" / "default.yaml"
 
+CONTROLLER_TYPES = {"joint_pid": "joint_pid", "pid": "joint_pid", "joint_mpc": "joint_mpc", "mpc": "joint_mpc"}
+
 
 def load_config(path: str | Path | None = None) -> dict:
     with open(path or DEFAULT_CONFIG, encoding="utf-8") as f:
         return yaml.safe_load(f)
+
+
+def build_pid(ctrl_cfg: dict, engine: SimulationEngine) -> JointPIDController:
+    return JointPIDController(
+        dof=engine.robot.dof,
+        kp=ctrl_cfg.get("kp", 0.5),
+        ki=ctrl_cfg.get("ki", 5.0),
+        kd=ctrl_cfg.get("kd", 0.0),
+        velocity_feedforward=ctrl_cfg.get("velocity_feedforward", 0.1),
+        integral_limit=ctrl_cfg.get("integral_limit", 0.05),
+        ctrl_limits=engine.ctrl_limits,
+    )
+
+
+def build_mpc(ctrl_cfg: dict, engine: SimulationEngine, reference_preview=None) -> JointMPCController:
+    """MPC from config["controller"]["mpc"]; the PID gains in config["controller"] configure its fallback."""
+    mpc_cfg = ctrl_cfg.get("mpc", {})
+    rate = float(mpc_cfg.get("control_rate_hz", 50.0))
+    substeps = (1.0 / rate) / engine.dt
+    if abs(substeps - round(substeps)) > 1e-6 or round(substeps) < 1:
+        raise ValueError(f"control_rate_hz={rate} must divide the physics rate {1 / engine.dt:.0f} Hz")
+    model = MuJoCoPredictionModel(
+        engine.model,
+        engine.data,
+        engine.arm_qpos_adr,
+        engine.arm_dof_adr,
+        engine.arm_actuator_ids,
+        substeps=int(round(substeps)),
+        method=mpc_cfg.get("linearization", "power"),
+    )
+    vel = mpc_cfg.get("velocity_limits")
+    return JointMPCController(
+        model,
+        fallback=build_pid(ctrl_cfg, engine),
+        horizon=int(mpc_cfg.get("horizon", 15)),
+        weights=MPCWeights(**mpc_cfg.get("weights", {})),
+        velocity_limits=np.asarray(vel if vel is not None else engine.robot.velocity_limits, dtype=float),
+        joint_limits=engine.joint_limits,
+        joint_limit_margin=float(mpc_cfg.get("joint_limit_margin", 0.02)),
+        torque_limit_fraction=float(mpc_cfg.get("torque_limit_fraction", 0.95)),
+        soft_constraints=bool(mpc_cfg.get("soft_constraints", True)),
+        command_slew_scale=mpc_cfg.get("command_slew_scale", 1.0),
+        disturbance_gain=float(mpc_cfg.get("disturbance_gain", 0.0)),
+        reference_preview=reference_preview if mpc_cfg.get("reference_preview", True) else None,
+        solver_settings=mpc_cfg.get("solver"),
+    )
+
+
+def build_controller(ctrl_cfg: dict, engine: SimulationEngine, reference_preview=None) -> Controller:
+    kind = CONTROLLER_TYPES.get(ctrl_cfg.get("type", "joint_pid"))
+    if kind == "joint_pid":
+        return build_pid(ctrl_cfg, engine)
+    if kind == "joint_mpc":
+        return build_mpc(ctrl_cfg, engine, reference_preview)
+    raise ValueError(f"Unknown controller type '{ctrl_cfg.get('type')}'. Use one of {sorted(CONTROLLER_TYPES)}")
 
 
 @dataclass
@@ -33,6 +96,10 @@ class RunLog:
     q: list[np.ndarray] = field(default_factory=list)
     q_ref: list[np.ndarray] = field(default_factory=list)
     ee: list[np.ndarray] = field(default_factory=list)
+    qd: list[np.ndarray] = field(default_factory=list)
+    qd_ref: list[np.ndarray] = field(default_factory=list)
+    ctrl: list[np.ndarray] = field(default_factory=list)   # servo setpoints sent (rad)
+    force: list[np.ndarray] = field(default_factory=list)  # actuator torque applied (Nm)
 
     def arrays(self) -> dict[str, np.ndarray]:
         return {k: np.asarray(v) for k, v in vars(self).items()}
@@ -54,16 +121,7 @@ class SimulationRunner:
             loop=task_cfg.get("loop", True),
         )
 
-        ctrl_cfg = config["controller"]
-        self.controller = JointPIDController(
-            dof=self.engine.robot.dof,
-            kp=ctrl_cfg.get("kp", 0.5),
-            ki=ctrl_cfg.get("ki", 5.0),
-            kd=ctrl_cfg.get("kd", 0.0),
-            velocity_feedforward=ctrl_cfg.get("velocity_feedforward", 0.1),
-            integral_limit=ctrl_cfg.get("integral_limit", 0.05),
-            ctrl_limits=self.engine.ctrl_limits,
-        )
+        self.controller = build_controller(config["controller"], self.engine, self._reference_preview)
 
         # Cartesian position of each waypoint, shown by the target marker.
         self.waypoint_ee = np.array(
@@ -78,25 +136,39 @@ class SimulationRunner:
         self.engine.set_target_marker(self.waypoint_ee[0])
         self.engine.forward()
 
+    def _reference_preview(self, t: float) -> tuple[np.ndarray, np.ndarray]:
+        ref = self.task.reference(t)
+        return ref.q, ref.qd
+
     def step(self) -> None:
         """Advance one control + physics step."""
         e = self.engine
         ref = self.task.reference(e.time)
-        ctrl = self.controller.compute(e.arm_qpos(), e.arm_qvel(), ref.q, ref.qd, e.dt)
+        ctrl = self.controller.compute(e.arm_qpos(), e.arm_qvel(), ref.q, ref.qd, e.dt, t=e.time)
         e.set_arm_command(ctrl)
         e.set_target_marker(self.waypoint_ee[ref.waypoint_index])
         e.step()
 
-    def run_headless(self, duration: float, log_every: int = 10) -> RunLog:
+    def run_headless(self, duration: float, log_every: int = 10, before_step=None) -> RunLog:
+        """Run without a viewer. `before_step(runner)` is called before every step
+        (e.g. to apply a test disturbance)."""
         log = RunLog()
-        n = int(round(duration / self.engine.dt))
+        e = self.engine
+        n = int(round(duration / e.dt))
         for i in range(n):
+            if before_step is not None:
+                before_step(self)
             self.step()
             if i % log_every == 0:
-                log.time.append(self.engine.time)
-                log.q.append(self.engine.arm_qpos())
-                log.q_ref.append(self.task.reference(self.engine.time).q)
-                log.ee.append(self.engine.ee_position())
+                ref = self.task.reference(e.time)
+                log.time.append(e.time)
+                log.q.append(e.arm_qpos())
+                log.q_ref.append(ref.q)
+                log.ee.append(e.ee_position())
+                log.qd.append(e.arm_qvel())
+                log.qd_ref.append(ref.qd)
+                log.ctrl.append(e.data.ctrl[e.arm_actuator_ids].copy())
+                log.force.append(e.arm_actuator_force())
         return log
 
     def run_viewer(self, duration: float | None = None) -> None:
