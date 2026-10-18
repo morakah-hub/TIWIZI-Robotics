@@ -245,3 +245,13 @@ def test_torque_controllers_build_torque_engine(config, kind, cls, actuation):
 def test_actuator_mismatch_rejected(config, engine):
     with pytest.raises(ValueError, match="position actuators"):
         build_controller({**config["controller"], "type": "joint_pid"}, engine)
+
+
+@pytest.mark.parametrize("rate, substeps", [(50, 10), (100, 5), (250, 2)])
+def test_control_rate_independent_of_physics_timestep(config, rate, substeps):
+    r = SimulationRunner(torque_config(config, control_rate_hz=rate, horizon=10))
+    assert r.engine.dt == 0.002  # physics timestep fixed by the environment
+    assert r.controller.substeps == substeps
+    assert np.isclose(r.controller.control_period, substeps * r.engine.dt)
+    r.run_headless(0.2)
+    assert len(r.controller.stats.updates) == int(round(0.2 * rate))

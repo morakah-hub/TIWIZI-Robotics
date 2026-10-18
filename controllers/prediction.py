@@ -18,8 +18,8 @@ interval Ts = substeps * dt:
 A, B and c come from MuJoCo itself, linearized around the measured state x0
 and the last applied command u0:
 
-* "power" (default): one-step Jacobians from mjd_transitionFD (centered
-  differences of mj_step, including the implicitfast integrator, armature,
+* "power" (default): one-step Jacobians from mjd_transitionFD (forward
+  differences by default, centered optional, of mj_step, including the implicitfast integrator, armature,
   joint damping and the servo), composed over the interval:
   A = A1^n, B = (A1^(n-1) + ... + I) B1. Exact to ~1e-6 rad while no actuator
   saturates, but wrong when the first substep is force-clipped (B1 is then ~0
@@ -139,6 +139,7 @@ class AffineModel:
     x0: np.ndarray
     u0: np.ndarray
     dt: float
+    plausible: bool = True  # Jacobians passed jacobians_plausible (possibly via the backup model)
 
     def predict(self, x0: np.ndarray, commands: np.ndarray) -> np.ndarray:
         """States x[1..N] for a command sequence (N, dof), starting from x0."""
@@ -160,6 +161,7 @@ class MuJoCoPredictionModel:
         substeps: int,
         method: str = "power",
         eps: float = 1e-6,
+        centered: bool = False,
     ):
         if method not in ("power", "rollout"):
             raise ValueError(f"Unknown linearization method '{method}'")
@@ -186,6 +188,9 @@ class MuJoCoPredictionModel:
         self.substeps = substeps
         self.method = method
         self.eps = eps
+        # Forward differences: half the cost of centered (26 vs 52 perturbed steps);
+        # arm Jacobians differ by <= 1e-6 (relative ~1e-7), measured in v0.3.
+        self.centered = centered
         # Position servos: servo gains are needed by the servo MPC. Torque motors:
         # u is the joint torque itself, so only the limits matter.
         self.actuation = "torque" if is_torque_motor(model, self.actuator_ids) else "position"
@@ -251,18 +256,21 @@ class MuJoCoPredictionModel:
         x0 = np.concatenate([q, qd])
         jacobians = self._jacobians_power if (method or self.method) == "power" else self._jacobians_rollout
         A, B = jacobians(q, qd, u_lin, jac=False)
-        self.used_backup_jacobian = not jacobians_plausible(A, B)
+        plausible = jacobians_plausible(A, B)
+        self.used_backup_jacobian = not plausible
         if self.used_backup_jacobian:
             A, B = jacobians(q, qd, u_lin, jac=True)
+            plausible = jacobians_plausible(A, B)
         self._load(q, qd, u_lin)
         x1 = self._rollout_from_loaded(u_lin)
         c = x1 - A @ x0 - B @ u_lin
-        return AffineModel(A=A, B=B, c=c, x0=x0, u0=u_lin.copy(), dt=self.dt)
+        plausible = plausible and bool(np.all(np.isfinite(c)))
+        return AffineModel(A=A, B=B, c=c, x0=x0, u0=u_lin.copy(), dt=self.dt, plausible=plausible)
 
     def _jacobians_power(self, q, qd, u0, jac=False):
         m, s = (self.jac_model, self.jac_scratch) if jac else (self.model, self.scratch)
         self._load(q, qd, u0, jac=jac)
-        mujoco.mjd_transitionFD(m, s, self.eps, True, self._A1, self._B1, None, None)
+        mujoco.mjd_transitionFD(m, s, self.eps, self.centered, self._A1, self._B1, None, None)
         # Compose the arm block only. The finger joints rest on their joint limit
         # (gripper open), so finite differences across that limit give huge
         # finger-row entries; composing the full matrix leaks them into the arm

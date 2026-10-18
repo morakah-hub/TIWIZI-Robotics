@@ -69,7 +69,7 @@ import osqp
 import scipy.sparse as sp
 
 from controllers.base import Controller
-from controllers.prediction import AffineModel, MuJoCoPredictionModel, jacobians_plausible
+from controllers.prediction import AffineModel, MuJoCoPredictionModel
 
 ReferenceFn = Callable[[float], tuple[np.ndarray, np.ndarray]]
 
@@ -314,6 +314,15 @@ class JointMPCController(Controller):
             raise RuntimeError("duplicate entries in MPC constraint pattern")
         self._perm = order.data.astype(int) - 1
         self._csc_indices, self._csc_indptr = order.indices.copy(), order.indptr.copy()
+        # Fixed CSC data array; each update overwrites only the A and B slots.
+        inv = np.empty_like(self._perm)
+        inv[self._perm] = np.arange(len(self._perm))
+        starts = np.r_[0, np.cumsum([len(v) for v in vals])[:-1]]
+        self._Ax = np.concatenate(vals)[self._perm]
+        a = [inv[starts[slot]:starts[slot] + nx * nx] for kind, slot in self._dyn_slots if kind == "A"]
+        self._a_idx = np.concatenate(a) if a else np.zeros(0, dtype=int)
+        self._b_idx = np.concatenate([inv[starts[slot]:starts[slot] + nx * nu]
+                                      for kind, slot in self._dyn_slots if kind == "B"])
 
         # Output bounds (constant): positions, velocities, torque fractions.
         f = self.torque_limit_fraction
@@ -322,10 +331,10 @@ class JointMPCController(Controller):
         self._y_lo, self._y_hi = np.tile(y_lo, N), np.tile(y_hi, N)
 
     def _constraint_values(self, lin: AffineModel) -> np.ndarray:
-        vals = list(self._const_vals)
-        for kind, slot in self._dyn_slots:
-            vals[slot] = (-lin.A if kind == "A" else -lin.B).ravel()
-        return np.concatenate(vals)[self._perm]
+        if len(self._a_idx):
+            self._Ax[self._a_idx] = np.tile(-lin.A.ravel(), self.N - 1)
+        self._Ax[self._b_idx] = np.tile(-lin.B.ravel(), self.N)
+        return self._Ax
 
     # ------------------------------------------------------------- interface
 
@@ -405,7 +414,7 @@ class JointMPCController(Controller):
             t_solve = time.perf_counter()
             if self._solver is None:
                 self._solver = osqp.OSQP()
-                A = sp.csc_matrix((Ax, self._csc_indices, self._csc_indptr), shape=(self.nc, self.nz))
+                A = sp.csc_matrix((Ax.copy(), self._csc_indices, self._csc_indptr), shape=(self.nc, self.nz))
                 self._solver.setup(self._P, 2 * h, A, lo, hi, **self.settings)
             else:
                 self._solver.update(q=2 * h, l=lo, u=hi, Ax=Ax)
@@ -453,8 +462,8 @@ class JointMPCController(Controller):
 
     @staticmethod
     def _plausible(lin: AffineModel) -> bool:
-        """Reject linearizations no physical arm interval could produce."""
-        return bool(np.all(np.isfinite(lin.c))) and jacobians_plausible(lin.A, lin.B)
+        """Reject linearizations no physical arm interval could produce (checked once, in the model)."""
+        return lin.plausible
 
     def _qp_data(self, lin: AffineModel, x0, u_prev, tau_g, refs):
         N, nx, n = self.N, self.nx, self.dof

@@ -47,7 +47,7 @@ import scipy.sparse as sp
 
 from controllers.base import Controller
 from controllers.mpc import MPCStats, MPCUpdate, _per_joint
-from controllers.prediction import MuJoCoPredictionModel, jacobians_plausible
+from controllers.prediction import MuJoCoPredictionModel
 
 ReferenceFn = Callable[[float], tuple[np.ndarray, np.ndarray]]
 _ACCEPTED = {osqp.SolverStatus.OSQP_SOLVED, osqp.SolverStatus.OSQP_SOLVED_INACCURATE}
@@ -265,7 +265,7 @@ class TorqueMPCController(Controller):
             tau_g = self.model.gravity_torque(q)
             tau_prev = self._applied if self._applied is not None else tau_g
             lin = self.model.linearize(q, qd, tau_prev)
-            if not (np.all(np.isfinite(lin.c)) and jacobians_plausible(lin.A, lin.B)):
+            if not lin.plausible:
                 raise FloatingPointError("implausible linearization")
             refs = self._references(t, q_ref, qd_ref)
 
