@@ -17,8 +17,10 @@ from simulation.benchmark import BENCHMARK_CONFIG, run_benchmark
 from simulation.engine import PROJECT_ROOT
 
 TABLE_COLUMNS = [
-    ("rms_error_rad", "RMS err", "{:.5f}"),
-    ("max_error_rad", "max err", "{:.4f}"),
+    ("rms_error_rad", "RMS err", "{:.2e}"),
+    ("max_error_rad", "max err", "{:.2e}"),
+    ("ee_max_error_mm", "EE mm", "{:.3f}"),
+    ("max_velocity_ratio", "v/vmax", "{:.2f}"),
     ("settling_time_mean_s", "settle", "{:.2f}"),
     ("rms_torque_Nm", "RMS tau", "{:.2f}"),
     ("torque_saturation_fraction", "sat", "{:.2f}"),
@@ -51,14 +53,16 @@ def main() -> None:
     print(f"Running benchmark -> {out}")
     report = run_benchmark(args.controllers, args.scenarios, out, plots=not args.no_plots, bench_path=Path(args.config))
 
-    header = f"{'scenario':12s} {'controller':15s} " + " ".join(f"{h:>8s}" for _, h, _ in TABLE_COLUMNS)
+    header = f"{'scenario':13s} {'controller':11s} {'actuator':8s} " + " ".join(f"{h:>8s}" for _, h, _ in TABLE_COLUMNS)
     print("\n" + header)
     print("-" * len(header))
     for r in report["results"]:
         row = " ".join(f"{fmt(r.get(k), spec):>8s}" for k, _, spec in TABLE_COLUMNS)
-        print(f"{r['scenario']:12s} {r['controller']:15s} {row}")
-    print("\nUnits: errors rad, settle s (mean over moves), tau Nm; sat = fraction of physics steps with an")
-    print("arm actuator at its force limit; v-viol/q-viol = physics steps above the speed limit / outside joint range.")
+        print(f"{r['scenario']:13s} {r['controller']:11s} {r['actuation']:8s} {row}")
+    print("\nUnits: joint errors rad, EE = max end-effector path error (mm), v/vmax = peak joint speed / limit,")
+    print("settle s (mean over moves), tau Nm; sat = fraction of physics steps with an arm actuator at its force")
+    print("limit; v-viol/q-viol = physics steps above the speed limit / outside the joint range.")
+    print("Position-servo and torque-motor controllers use different actuator models (see configs/benchmark.yaml).")
     print(f"Saved results.json, results.csv{' and plots' if report.get('plots') else ''} to {out}")
 
 

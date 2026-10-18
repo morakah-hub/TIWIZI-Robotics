@@ -71,6 +71,9 @@ class SimulationEngine:
             [m.jnt_range[m.joint(j).id] for j in self.robot.arm_joints]
         )
         self.ctrl_limits = m.actuator_ctrlrange[self.arm_actuator_ids].copy()
+        # Model handed to model-based controllers. Same as the plant unless a
+        # model-mismatch experiment replaces it (see perturbed_model).
+        self.controller_model = self.model
 
         target_id = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, TARGET_BODY)
         self.target_mocap_id = m.body_mocapid[target_id] if target_id >= 0 else -1
@@ -108,6 +111,9 @@ class SimulationEngine:
         return self.data.qvel[self.arm_dof_adr].copy()
 
     def ee_position(self) -> np.ndarray:
+        """End-effector site position from the last kinematics pass. After step() this
+        is the position at the start of that step (one physics step behind qpos);
+        use forward_kinematics(arm_qpos()) when exact alignment matters."""
         return self.data.site_xpos[self.ee_site_id].copy()
 
     def set_arm_command(self, ctrl: np.ndarray) -> None:
@@ -140,6 +146,17 @@ class SimulationEngine:
 
     def step(self, nstep: int = 1) -> None:
         mujoco.mj_step(self.model, self.data, nstep)
+
+    def perturbed_model(self, mass_scale: float = 1.0) -> mujoco.MjModel:
+        """Copy of the plant model with every robot body's mass and inertia scaled,
+        for model-mismatch experiments (the plant itself is unchanged)."""
+        import copy
+
+        m = copy.deepcopy(self.model)
+        ids = self._robot_body_ids()
+        m.body_mass[ids] *= mass_scale
+        m.body_inertia[ids] *= mass_scale
+        return m
 
     def forward_kinematics(self, arm_qpos: np.ndarray) -> np.ndarray:
         """End-effector position for a joint configuration, without touching the live state."""

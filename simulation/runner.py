@@ -96,7 +96,7 @@ def build_mpc(ctrl_cfg: dict, engine: SimulationEngine, reference_preview=None) 
     """MPC from config["controller"]["mpc"]; the PID gains in config["controller"] configure its fallback."""
     mpc_cfg = ctrl_cfg.get("mpc", {})
     model = MuJoCoPredictionModel(
-        engine.model,
+        engine.controller_model,
         engine.data,
         engine.arm_qpos_adr,
         engine.arm_dof_adr,
@@ -126,7 +126,7 @@ def build_ctc(ctrl_cfg: dict, engine: SimulationEngine) -> ComputedTorqueControl
     """Computed-torque baseline from config["controller"]["ctc"] (torque actuation)."""
     cfg = ctrl_cfg.get("ctc", {})
     return ComputedTorqueController(
-        ArmInverseDynamics(engine.model, engine.data, engine.arm_qpos_adr, engine.arm_dof_adr),
+        ArmInverseDynamics(engine.controller_model, engine.data, engine.arm_qpos_adr, engine.arm_dof_adr),
         torque_limits=engine.ctrl_limits,
         natural_frequency=cfg.get("natural_frequency", 25.0),
         damping_ratio=cfg.get("damping_ratio", 1.0),
@@ -137,7 +137,7 @@ def build_torque_mpc(ctrl_cfg: dict, engine: SimulationEngine, reference_preview
     """Torque MPC from config["controller"]["torque_mpc"]; config["controller"]["ctc"] configures its fallback."""
     cfg = ctrl_cfg.get("torque_mpc", {})
     model = MuJoCoPredictionModel(
-        engine.model,
+        engine.controller_model,
         engine.data,
         engine.arm_qpos_adr,
         engine.arm_dof_adr,
@@ -194,6 +194,9 @@ class SimulationRunner:
         self.config = config
         actuation = CONTROLLER_ACTUATION[controller_kind(config["controller"])]
         self.engine = SimulationEngine(config.get("environment", "table"), Panda(actuation=actuation))
+        mismatch = config.get("controller_model", {})
+        if mismatch:  # model-mismatch experiment: controllers get a wrong model, the plant stays exact
+            self.engine.controller_model = self.engine.perturbed_model(mass_scale=mismatch.get("mass_scale", 1.0))
 
         self.task = self._build_task(config["task"])
 

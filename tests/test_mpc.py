@@ -405,6 +405,13 @@ def test_benchmark_waypoints_within_limits_and_collision_free():
     engine = SimulationEngine(bench["environment"])
     lo, hi = engine.joint_limits[:, 0], engine.joint_limits[:, 1]
     for sc_name, sc in bench["scenarios"].items():
+        if "targets" in sc:  # Cartesian scenario: IK + collision checks decide (tested in test_reach.py)
+            from simulation.kinematics import ArmKinematics
+
+            kin = ArmKinematics(engine)
+            plans = [kin.plan_target(np.asarray(t["position"]), HOME_QPOS) for t in sc["targets"]]
+            assert sum(p.success for p in plans) >= 3, sc_name
+            continue
         for name, q in sc["waypoints"].items():
             q = np.asarray(q)
             assert np.all((q >= lo) & (q <= hi)), (sc_name, name)

@@ -1,7 +1,13 @@
 # Controller benchmark (benchmark.py). Every controller runs every scenario
-# from the same initial state, with the same robot model, environment and
-# reference trajectory. Controller settings start from configs/default.yaml and
-# are overridden per entry below.
+# from the same initial state, environment and reference trajectory.
+# Controller settings start from configs/default.yaml and are overridden per
+# entry below.
+#
+# Actuator models differ between controller groups:
+#   position servos (Menagerie): pid, mpc, mpc_100hz
+#   torque motors (v0.3 variant): torque_ctc, torque_mpc
+# Compare within a group to judge the controller; across groups the actuator
+# interface changes too, so differences are not attributable to MPC alone.
 
 environment: table
 gripper: 255
@@ -14,9 +20,6 @@ controllers:
   mpc_100hz:
     type: joint_mpc
     mpc: {control_rate_hz: 100, horizon: 15, solver: {max_iter: 250}}
-  mpc_no_preview:            # MPC that sees only the current reference (like PID)
-    type: joint_mpc
-    mpc: {reference_preview: false}
   # Torque actuation (v0.3): a different actuator model, so compare these with
   # each other; comparisons against the servo controllers mix actuator and controller.
   torque_ctc:                # computed-torque control, 500 Hz
@@ -58,6 +61,24 @@ scenarios:
       home:    [0.0, 0.0, 0.0, -1.57079, 0.0, 1.57079, -0.7853]
       limit_a: [2.8, -0.3, 0.0, -2.95, 0.0, 3.65, 2.8]
       limit_b: [-2.8, 0.3, 0.0, -0.15, 0.0, 1.0, -2.8]
+
+  reach:                     # Cartesian targets resolved by IK (3 reachable, 1 out of reach)
+    move_time: 3.0
+    hold_time: 1.5
+    targets:
+      - {name: front, position: [0.50, 0.00, 0.70]}
+      - {name: left_low, position: [0.40, 0.35, 0.60]}
+      - {name: right_high, position: [0.45, -0.30, 0.85]}
+      - {name: out_of_reach, position: [1.30, 0.00, 0.60]}
+
+  demo_mismatch:             # demo motion, but model-based controllers use robot masses/inertias 15% too low
+    move_time: 3.0
+    hold_time: 1.0
+    controller_model: {mass_scale: 0.85}
+    waypoints:
+      home:  [0.0, 0.0, 0.0, -1.57079, 0.0, 1.57079, -0.7853]
+      left:  [0.7, 0.2, 0.0, -2.0, 0.0, 2.2, 1.2]
+      right: [-0.7, 0.3, 0.0, -1.8, 0.0, 2.1, 0.4]
 
   push:                      # hold home while the hand is pushed sideways
     move_time: 1.0

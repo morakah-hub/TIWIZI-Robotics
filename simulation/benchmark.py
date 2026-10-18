@@ -20,7 +20,9 @@ import yaml
 from controllers.mpc import JointMPCController
 from controllers.torque_mpc import TorqueMPCController
 from simulation.engine import PROJECT_ROOT
+from simulation.kinematics import ArmKinematics
 from simulation.runner import SimulationRunner, load_config
+from tasks.reach import CartesianReachTask
 
 BENCHMARK_CONFIG = PROJECT_ROOT / "configs" / "benchmark.yaml"
 
@@ -38,14 +40,25 @@ def scenario_config(base: dict, bench: dict, controller: str, scenario: str) -> 
     cfg = copy.deepcopy(base)
     cfg["environment"] = bench.get("environment", cfg.get("environment", "table"))
     cfg["gripper"] = bench.get("gripper", cfg.get("gripper", 255))
-    cfg["task"] = {
-        "type": "joint_target",
-        "move_time": sc["move_time"],
-        "hold_time": sc["hold_time"],
-        "loop": True,
-        "waypoints": sc["waypoints"],
-    }
+    if "targets" in sc:
+        cfg["task"] = {
+            "type": "cartesian_reach",
+            "move_time": sc["move_time"],
+            "hold_time": sc["hold_time"],
+            "targets": sc["targets"],
+            "ik": sc.get("ik", {}),
+        }
+    else:
+        cfg["task"] = {
+            "type": "joint_target",
+            "move_time": sc["move_time"],
+            "hold_time": sc["hold_time"],
+            "loop": True,
+            "waypoints": sc["waypoints"],
+        }
     cfg["controller"] = deep_merge(base["controller"], bench["controllers"][controller])
+    if "controller_model" in sc:
+        cfg["controller_model"] = sc["controller_model"]
     return cfg
 
 
@@ -114,6 +127,13 @@ def run_case(cfg: dict, scenario: dict, tol: float) -> tuple[dict, dict]:
     flim = engine.model.actuator_forcerange[engine.arm_actuator_ids, 1]
     finite = bool(np.all(np.isfinite(engine.data.qpos)) and np.all(np.isfinite(q)) and np.all(np.isfinite(qd)))
 
+    # End-effector path error: FK(q) vs FK(q_ref), every 5th physics step. Both via
+    # FK because MjData.site_xpos read after mj_step still holds the kinematics
+    # from the start of that step (one step behind qpos).
+    kin = ArmKinematics(engine)
+    idx = np.arange(0, len(t), 5)
+    ee_err = np.linalg.norm(np.array([kin.fk(q[i]) - kin.fk(q_ref[i]) for i in idx]), axis=1)
+
     events = [(k * task.segment_time + task.move_time, (k + 1) * task.segment_time)
               for k in range(task.num_segments) if (k + 1) * task.segment_time <= duration + 1e-9]
     if dist is not None:
@@ -122,10 +142,13 @@ def run_case(cfg: dict, scenario: dict, tol: float) -> tuple[dict, dict]:
     settled = [s for s in settle if np.isfinite(s)]
 
     m = {
+        "actuation": engine.robot.actuation,
         "sim_time_s": float(engine.time),
         "rms_error_rad": float(np.sqrt(np.mean(err**2))),
         "max_error_rad": float(err.max()),
         "final_error_rad": float(err_max[-1]),
+        "ee_rms_error_mm": float(1e3 * np.sqrt(np.mean(ee_err**2))),
+        "ee_max_error_mm": float(1e3 * ee_err.max()),
         "settling_time_mean_s": float(np.mean(settled)) if settled else float("nan"),
         "settling_time_max_s": float(np.max(settled)) if settled else float("nan"),
         "unsettled_events": int(len(settle) - len(settled)),
@@ -141,6 +164,16 @@ def run_case(cfg: dict, scenario: dict, tol: float) -> tuple[dict, dict]:
         "wall_time_s": float(wall),
         "realtime_factor": float(engine.time / wall),
     }
+    if isinstance(task, CartesianReachTask):
+        finals = []
+        for p in task.reachable:
+            i = np.searchsorted(t, task.hold_end_time(p)) - 1
+            finals.append(np.linalg.norm(log["ee"][i] - p.position))
+        m |= {
+            "reach_targets": len(task.plans),
+            "reach_rejected": len(task.rejected),
+            "reach_final_ee_error_max_mm": float(1e3 * max(finals)) if finals else float("nan"),
+        }
     ctrl = runner.controller
     if isinstance(ctrl, (JointMPCController, TorqueMPCController)):
         s = ctrl.stats.summary(ctrl.control_period)
@@ -250,9 +283,11 @@ def save_plots(out_dir: Path, series: dict, results: list[dict], scenarios: list
     plt.close(fig)
     files.append("tracking_error.png")
 
-    metrics = [("rms_error_rad", "RMS error (rad)"), ("max_error_rad", "max error (rad)"),
+    metrics = [("rms_error_rad", "RMS joint error (rad)"), ("max_error_rad", "max joint error (rad)"),
+               ("ee_max_error_mm", "max end-effector error (mm)"), ("max_velocity_ratio", "peak speed / limit"),
                ("rms_torque_Nm", "RMS torque (Nm)"), ("torque_saturation_fraction", "torque-saturated steps")]
-    fig, axes = plt.subplots(1, len(metrics), figsize=(4 * len(metrics), 3.6))
+    fig, axes = plt.subplots(2, 3, figsize=(15, 7.5))
+    axes = axes.ravel()
     x = np.arange(len(scenarios))
     w = 0.8 / len(controllers)
     for ax, (key, label) in zip(axes, metrics):
@@ -262,8 +297,10 @@ def save_plots(out_dir: Path, series: dict, results: list[dict], scenarios: list
         ax.set_xticks(x, scenarios, rotation=30, ha="right", fontsize=8)
         ax.set_title(label, fontsize=10)
         ax.grid(axis="y", alpha=0.3)
-        if key in ("rms_error_rad", "max_error_rad"):
+        if key in ("rms_error_rad", "max_error_rad", "ee_max_error_mm"):
             ax.set_yscale("log")
+        if key == "max_velocity_ratio":
+            ax.axhline(1.0, color="0.3", lw=0.8, ls="--")
     axes[0].legend(fontsize=8)
     fig.tight_layout()
     fig.savefig(out_dir / "summary.png", dpi=120)
