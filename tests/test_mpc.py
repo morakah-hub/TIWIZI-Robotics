@@ -283,6 +283,44 @@ def test_solver_exception_activates_pid_fallback(engine, monkeypatch):
     assert not mpc.using_fallback and mpc.stats.updates[-1].status == "solved"
 
 
+def test_recovery_after_fallback_anchors_to_applied_command(engine, monkeypatch):
+    """After a fallback the servo holds the PID's command, so the next QP must be
+    anchored (linearization point, command-rate penalty, slew limit) to that
+    command, not the stale MPC solution. v0.2 used the stale one, and fallbacks
+    cascaded in the wrist benchmark (275 -> 43 of 450 updates after the fix)."""
+    mpc = make_mpc(engine)
+    engine.reset(HOME_QPOS)
+    anchors = []
+    qp_data = JointMPCController._qp_data
+
+    def spy(self, lin, x0, u_prev, *rest):
+        anchors.append(u_prev.copy())
+        return qp_data(self, lin, x0, u_prev, *rest)
+
+    monkeypatch.setattr(JointMPCController, "_qp_data", spy)
+
+    def step(target):
+        u = mpc.compute(engine.arm_qpos(), engine.arm_qvel(), target, np.zeros(7), engine.dt, t=engine.time)
+        engine.set_arm_command(u)
+        engine.step()
+        return u
+
+    for _ in range(10):
+        step(HOME_QPOS)
+    stale = mpc._command.copy()
+    solve = mpc._solver.solve
+
+    def broken(*a, **k):
+        raise RuntimeError("solver crashed")
+
+    mpc._solver.solve = broken
+    applied = [step(HOME_QPOS + 0.1) for _ in range(10)][-1]
+    mpc._solver.solve = solve
+    step(HOME_QPOS + 0.1)
+    assert np.abs(applied - stale).max() > 2 * mpc.slew.max()  # the two candidates differ
+    np.testing.assert_array_equal(anchors[-1], applied)
+
+
 def test_infeasible_problem_activates_fallback(engine):
     """Hard constraints and a measured speed no command can bring under the
     velocity limit within one interval: OSQP reports infeasibility."""

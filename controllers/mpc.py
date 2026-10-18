@@ -333,7 +333,8 @@ class JointMPCController(Controller):
         self.fallback.reset()
         self._step = 0
         self._t = 0.0
-        self._command: np.ndarray | None = None
+        self._command: np.ndarray | None = None  # last MPC solution's first command
+        self._applied: np.ndarray | None = None  # command actually sent last (MPC or fallback)
         self._using_fallback = False
         self._solver: osqp.OSQP | None = None
         self._z_prev: np.ndarray | None = None
@@ -355,9 +356,9 @@ class JointMPCController(Controller):
             self._update(np.asarray(q, float), np.asarray(qd, float), q_ref, qd_ref, t)
         self._step += 1
         self._t = t + dt
-        if self._using_fallback or self._command is None:
-            return fallback_ctrl
-        return self._command.copy()
+        out = fallback_ctrl if (self._using_fallback or self._command is None) else self._command.copy()
+        self._applied = np.array(out, dtype=float)
+        return out
 
     # ----------------------------------------------------------------- update
 
@@ -381,9 +382,12 @@ class JointMPCController(Controller):
             if not np.all(np.isfinite(x0)):
                 raise FloatingPointError("non-finite measured state")
             tau_g = self.model.gravity_torque(q)
-            # Before the first solve, assume the servo has settled at the current
-            # motion: gravity offset plus the damping lead kd/kp * qd.
-            u_prev = self._command if self._command is not None else q + tau_g / self.kp + self.kd / self.kp * qd
+            # The command the servo is holding right now: the last one actually sent,
+            # which after a fallback is the PID's, not the stale MPC solution (v0.2
+            # used the stale one, anchoring the slew limit to a setpoint the servo no
+            # longer had). Before the first command, assume the servo has settled at
+            # the current motion: gravity offset plus the damping lead kd/kp * qd.
+            u_prev = self._applied if self._applied is not None else q + tau_g / self.kp + self.kd / self.kp * qd
             # Offset-free correction: filter the one-interval prediction error.
             if self.disturbance_gain > 0 and self._last_lin is not None and not self._using_fallback:
                 pred = self._last_lin.A @ self._last_x + self._last_lin.B @ u_prev + self._last_lin.c + self._d_hat
