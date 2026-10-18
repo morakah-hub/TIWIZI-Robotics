@@ -8,6 +8,10 @@ built-in interactive viewer shows the result.
 - **v0.1:** joint-space PID outer loop on the Panda's position servos.
 - **v0.2:** joint-space model predictive control (MPC) solved with OSQP, a
   MuJoCo-derived prediction model, and a reproducible PID vs MPC benchmark.
+- **v0.3:** a torque-actuated Panda variant with computed-torque control and
+  torque MPC, Cartesian (x, y, z) reaching via inverse kinematics, a four-way
+  controller comparison, and a fix to the v0.2 MPC's fallback recovery
+  (see [v0.3](#v03-torque-control-torque-mpc-and-cartesian-reaching)).
 
 All motion is produced by MuJoCo physics: the controller sends commands to the
 Panda's actuators and `mj_step` integrates the dynamics. Joint positions are
@@ -43,10 +47,14 @@ fingertips are heading. Close the window to exit.
 Choose the controller (default: `controller.type` in `configs/default.yaml`, which is PID):
 
 ```powershell
-.\.venv\Scripts\python.exe main.py --controller mpc                    # model predictive control, 50 Hz
-.\.venv\Scripts\python.exe main.py --controller mpc --control-rate 100 # MPC at 100 Hz
-.\.venv\Scripts\python.exe main.py --controller pid                    # v0.1 PID
+.\.venv\Scripts\python.exe main.py --controller pid                    # v0.1 PID (position servos)
+.\.venv\Scripts\python.exe main.py --controller mpc                    # setpoint MPC, 50 Hz (position servos)
+.\.venv\Scripts\python.exe main.py --controller mpc --control-rate 100 # setpoint MPC at 100 Hz
+.\.venv\Scripts\python.exe main.py --controller ctc                    # computed-torque control (torque motors)
+.\.venv\Scripts\python.exe main.py --controller torque_mpc             # torque MPC (torque motors)
 ```
+
+Reach Cartesian targets instead of joint waypoints: see [v0.3](#v03-torque-control-torque-mpc-and-cartesian-reaching).
 
 Other options:
 
@@ -66,8 +74,8 @@ and Shift+Tab toggle the side panels.
 ## Compare PID and MPC (headless benchmark)
 
 ```powershell
-.\.venv\Scripts\python.exe benchmark.py                                     # everything (~5 min)
-.\.venv\Scripts\python.exe benchmark.py --controllers pid mpc --scenarios demo push
+.\.venv\Scripts\python.exe benchmark.py                                     # everything (~6 min)
+.\.venv\Scripts\python.exe benchmark.py --controllers pid torque_mpc --scenarios demo push
 ```
 
 Each controller variant runs each scenario from the same initial state, with
@@ -81,13 +89,67 @@ Scenarios: `demo` (the v0.1 motion), `fast` (1 s moves; the reference exceeds
 the joint speed limits), `wrist` (large moves on the 12 Nm wrist joints; the
 reference also exceeds their speed limits), `near_limits` (poses 0.08-0.10 rad
 from joint limits, long base swings), and `push` (hold still while a 30 N
-sideways force pushes the hand for 1 s).
+sideways force pushes the hand for 1 s). v0.3 adds `reach` (Cartesian targets
+through IK, one out of reach) and `demo_mismatch` (model-based controllers get
+robot masses and inertias 15% too low), plus the torque controllers. Each result
+records its actuator model. The table prints joint and end-effector errors, peak
+speed relative to the limit, saturation, solver timing and fallbacks.
 
 ## Run the tests
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests -v
+.\.venv\Scripts\python.exe -m pytest tests -v                  # 85 tests, ~30 s
 ```
+
+## v0.3: torque control, torque MPC and Cartesian reaching
+
+Full report with equations, methodology and all measurements:
+[`docs/research/v0.3-results.md`](docs/research/v0.3-results.md). Development log:
+[`docs/research/v0.3-worklog.md`](docs/research/v0.3-worklog.md).
+
+**Controllers and the actuators they need** (the engine builds the matching Panda automatically):
+
+| `--controller` | config `type` | actuators | what it is |
+|---|---|---|---|
+| `pid` | `joint_pid` | position servos (Menagerie) | v0.1 PID outer loop, 500 Hz |
+| `mpc` | `joint_mpc` | position servos | v0.2 setpoint MPC, 50 Hz (v0.3 fixes its fallback recovery) |
+| `ctc` | `torque_ctc` | torque motors | computed-torque control (MuJoCo inverse dynamics + PD), 500 Hz |
+| `torque_mpc` | `torque_mpc` | torque motors | torque MPC (OSQP), 50 Hz, 0.5 s horizon, hard torque limits |
+
+The torque motors are built from the same Menagerie model in code
+(`Panda(actuation="torque")`): same masses, inertias, damping, armature and joint
+limits; commands are joint torques limited to 87 Nm (joints 1-4) and 12 Nm (5-7).
+
+**Cartesian reaching.** Give end-effector targets (x, y, z) in metres; the robot
+solves inverse kinematics (damped least squares on MuJoCo's Jacobian, joint-limit
+aware), checks for collisions at the goal and along the joint path, and moves
+there smoothly. Unreachable or colliding targets are reported and skipped. The
+robot base is at (0, 0, 0.40) on the table top.
+
+```powershell
+.\.venv\Scripts\python.exe main.py --config configs\reach.yaml --controller torque_mpc   # 3 valid + 2 rejected targets
+.\.venv\Scripts\python.exe main.py --target 0.5 0.2 0.7 --target 0.3 -0.4 0.9           # ad-hoc targets (repeatable)
+.\.venv\Scripts\python.exe main.py --config configs\reach.yaml --controller pid --headless
+```
+
+Edit the targets in `configs/reach.yaml` (no code changes needed). Collisions are
+*checked*, not avoided: there is no planner that goes around obstacles yet.
+
+**Headline results** (max joint error, mrad; full tables in the report):
+
+| scenario | pid | mpc | ctc | torque_mpc |
+|---|---|---|---|---|
+| demo | 3.42 | 7.83 | 0.063 | **0.0028** |
+| reach (IK targets) | 3.42 | 0.079 | 0.031 | **0.0022** |
+| model mismatch (masses -15%) | 3.42 | 20.8 | 4.98 | **1.91** |
+| 30 N push | 3.44 | **2.02** | 35.2 | 12.1 |
+| fast (over-speed reference) | **2.98** (1.43x speed limit) | 300 (1.06x) | 0.54 (1.43x) | 169 (**1.0006x**) |
+
+`pid`/`mpc` and `ctc`/`torque_mpc` use different actuators, so compare within
+each pair. The model-based controllers use the exact plant model, except in the
+model-mismatch row. Torque control has no integral action, so it gives way
+under the push far more than the stiff servos.
+
 
 ## MPC design (v0.2)
 
@@ -142,7 +204,7 @@ setpoint step (MuJoCo clips it; see below), torque *between* interval ends,
 joint acceleration and jerk limits (Franka datasheet), self-collision and
 collision with the environment, and finger dynamics (frozen).
 
-## Benchmark results (v0.2)
+## Benchmark results (v0.2, as published with v0.2)
 
 Measured on 2026-10-17 (Windows 11, Intel CPU, Python 3.13.7, MuJoCo 3.16.0,
 OSQP 1.1.3) with `benchmark.py` at default settings. Errors are in mrad
@@ -223,11 +285,25 @@ retried blindly.
 
 ## Known limitations and next steps
 
+v0.3 status (details in the report):
+
+- The model-based controllers are only as good as their model: with masses 15%
+  off, torque MPC goes from 2.8 urad to 1.9 mrad and computed torque to 5 mrad.
+- Torque-level controllers have no integral action or disturbance observer
+  (12-35 mrad under the 30 N push, against 2-3 mrad for the stiff servos).
+- Both MPCs are linear MPC (one linearization per update), not nonlinear MPC.
+- Reaching uses position-only IK with straight joint-space motion; obstacles
+  are detected, not avoided.
+- The v0.2 servo MPC still saturates on 13-25% of physics steps at speed and
+  falls back on 43 of 450 wrist updates (275 before the v0.3 fix).
+
+The v0.2 notes below remain accurate for the servo MPC:
+
 - MPC tracks moving references less tightly than the well-tuned PID on these
   servos (see results). Next steps: run MPC at 100 Hz by default once timing
-  margins are confirmed. Or drive the arm with torque actuators (changed via
-  MjSpec, keeping the vendored XML), which removes the setpoint-step spikes and
-  makes the linear model far more accurate.
+  margins are confirmed. Or drive the arm with torque actuators (done in
+  v0.3), which removes the setpoint-step spikes and makes the linear model
+  far more accurate.
 - Step references and large over-speed references need ~700-1800 OSQP
   iterations, more than the real-time budget, so they fall back to PID. A
   condensed QP formulation, or an active-set or interior-point QP solver, would
@@ -248,23 +324,30 @@ retried blindly.
 main.py                  CLI entry point (viewer or headless)
 configs/default.yaml     environment, waypoints, timing, PID gains, MPC settings
 configs/benchmark.yaml   benchmark scenarios and controller variants
-benchmark.py             CLI: headless PID vs MPC comparison
+configs/reach.yaml       Cartesian reaching targets (extends default.yaml)
+benchmark.py             CLI: headless controller comparison
 environments/*.xml       scenes (table, empty, obstacles) with a robot_mount site and target marker
-robots/panda.py          Panda description: joint/actuator names, home pose, model loading
+robots/panda.py          Panda description and model loading; position-servo or torque-motor variant
 robots/models/franka_emika_panda/   official MuJoCo Menagerie model (unmodified, see SOURCE.txt)
 simulation/engine.py     builds the scene (environment + robot via MjSpec), steps physics, reads state
 simulation/runner.py     control loop: task -> controller -> actuators -> mj_step; viewer and headless modes
 controllers/base.py      controller interface
 controllers/pid.py       joint-space PID outer loop on the Panda's position servos
 controllers/prediction.py  MuJoCo-linearized prediction model for the arm
-controllers/mpc.py       receding-horizon MPC (OSQP) with PID fallback
+controllers/mpc.py       receding-horizon setpoint MPC (OSQP) with PID fallback
+controllers/torque_mpc.py  torque MPC (OSQP) with computed-torque fallback
+controllers/computed_torque.py  computed-torque baseline controller
+controllers/dynamics.py  MuJoCo inverse dynamics on scratch data
+simulation/kinematics.py FK, Jacobian, damped least-squares IK, collision checks
 simulation/benchmark.py  benchmark scenarios, metrics, CSV/JSON/plots
 tasks/joint_target.py    minimum-jerk trajectories through joint waypoints
-tests/test_simulation.py v0.1 tests
-tests/test_mpc.py        v0.2 tests: prediction model, MPC, fallback, switching, benchmark
+tasks/reach.py           Cartesian (x, y, z) target reaching via IK
+tests/                   test_simulation (v0.1), test_mpc (v0.2), test_torque, test_reach, test_benchmark_v03
+tools/                   MPC audit, profiling, timing and parameter-sweep scripts
+docs/research/           v0.3 report, worklog, benchmark CSV and figures
 ```
 
-`tasks/reach.py` and `tasks/pick_place.py` are placeholders for later versions.
+`tasks/pick_place.py` is a placeholder for a later version.
 
 ## Model source and license
 
