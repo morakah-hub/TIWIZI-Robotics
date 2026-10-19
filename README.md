@@ -21,6 +21,10 @@ built-in interactive viewer shows the result.
   clearance-checked edges, shortcut smoothing and multiple IK postures, executed by the
   existing controllers through the v0.4 trajectory generator, plus an obstacle-avoidance
   demo and a planning benchmark (see [v0.5](#v05-collision-aware-motion-planning)).
+- **v0.5.1:** a rendered demo video and a small robustness experiment: the wall's size
+  and position change between episodes (known at episode start) and the robot replans
+  (see [v0.5.1](#v051-demo-video-and-wall-robustness-experiment) and
+  [`docs/research/v0.5.1-demo-brief.md`](docs/research/v0.5.1-demo-brief.md)).
 
 All motion is produced by MuJoCo physics: the controller sends commands to the
 Panda's actuators and `mj_step` integrates the dynamics. Joint positions are
@@ -113,9 +117,24 @@ mass errors (-25% to +25%), push directions and sensor noise for the torque cont
 ## Run the tests
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests -v                  # 162 tests, ~2.5 min
+.\.venv\Scripts\python.exe -m pytest tests -v                  # 176 tests (1 expected failure, see v0.5.1 brief), ~2.5 min
 .\.venv\Scripts\python.exe -m pytest tests\test_planning.py tests\test_planning_demo.py tests\test_planning_benchmark.py -v   # v0.5 planner tests (~1 min)
 ```
+
+## v0.5.1: demo video and wall-robustness experiment
+
+Research brief: [`docs/research/v0.5.1-demo-brief.md`](docs/research/v0.5.1-demo-brief.md).
+
+```powershell
+.\.venv\Scripts\python.exe tools\render_demo_video.py                    # ~31 s demo video -> results\video\v0.5.1_demo.webp
+.\.venv\Scripts\python.exe tools\render_demo_video.py --include-unsafe   # adds the unsafe baseline (checks off, arm hits the wall)
+.\.venv\Scripts\python.exe robustness_experiment.py                      # 6 wall variants x 5 seeds, torque MPC + CTC -> results\robustness_<timestamp>
+.\.venv\Scripts\python.exe robustness_experiment.py --no-execution       # planning + old-plan checks only
+```
+
+The video is an animated WebP (opens in any browser) rendered offscreen with MuJoCo and
+written by Pillow; no ffmpeg is needed. `configs/robustness_wall.yaml` defines the wall
+variants (changed in code through `environment_overrides`, the XML stays untouched).
 
 ## v0.5: collision-aware motion planning
 
@@ -478,8 +497,10 @@ configs/reach.yaml       Cartesian reaching targets (extends default.yaml)
 configs/benchmark_robustness.yaml  v0.4 mass-error / disturbance / noise sweep
 configs/planning_demo.yaml         v0.5 obstacle-avoidance demo (wall scene, torque MPC, planning on)
 configs/benchmark_planning.yaml    v0.5 planning benchmark scenarios
+configs/robustness_wall.yaml       v0.5.1 wall variants for the replanning experiment
 benchmark.py             CLI: headless controller comparison
 planning_benchmark.py    CLI: motion-planning benchmark (planning statistics + execution)
+robustness_experiment.py CLI: replanning under changed (known) wall geometry (v0.5.1)
 environments/*.xml       scenes (table, empty, obstacles, planning_demo, planning_narrow) with a robot_mount site and target marker
 planning/                v0.5 motion planning: collision checker, RRT-Connect, shortcut, IK candidates, planner facade, viewer markers
 robots/panda.py          Panda description and model loading; position-servo or torque-motor variant
@@ -501,9 +522,10 @@ tasks/trajectory.py      min-jerk / double-S timing, time scaling, feasibility c
 tasks/reach.py           Cartesian (x, y, z) target reaching via IK (optionally through the planner)
 tasks/planned_joint.py   joint-waypoint task whose moves follow planned paths (v0.5)
 simulation/planning_benchmark.py  planning benchmark scenarios, metrics, CSV/JSON/plots
-tests/                   test_simulation (v0.1), test_mpc (v0.2), test_torque, test_reach, test_benchmark_v03, test_trajectory, test_v04, test_planning* (v0.5)
-tools/                   MPC audit, diagnostics, profiling, timing, sweep and plotting scripts (plot_v05.py: v0.5 figures)
-docs/research/           v0.3, v0.4 and v0.5 reports, worklogs, benchmark CSVs and figures
+simulation/robustness.py wall-variant episodes: old-plan re-check, replanning, execution (v0.5.1)
+tests/                   test_simulation (v0.1), test_mpc (v0.2), test_torque, test_reach, test_benchmark_v03, test_trajectory, test_v04, test_planning* (v0.5), test_robustness (v0.5.1)
+tools/                   MPC audit, diagnostics, profiling, timing, sweep and plotting scripts (plot_v05.py: v0.5 figures; render_demo_video.py: v0.5.1 video)
+docs/research/           v0.3, v0.4, v0.5 reports, v0.5.1 brief, worklogs, benchmark CSVs and figures
 ```
 
 `tasks/pick_place.py` is a placeholder for a later version.
