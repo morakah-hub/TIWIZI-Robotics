@@ -164,7 +164,9 @@ def execution_config(base: dict, bench: dict, sc: dict, controller: dict, seed: 
     return cfg
 
 
-def execute_case(cfg: dict, bench: dict, sc_name: str, ctrl_name: str, seed: int, mode: str) -> dict:
+def execute_case(cfg: dict, bench: dict, sc_name: str, ctrl_name: str, seed: int, mode: str,
+                 measure=None) -> dict:
+    """`measure(engine, q_samples) -> dict`, if given, adds metrics computed on the logged joints."""
     ex = bench["execution"]
     t_build = time.perf_counter()
     runner = SimulationRunner(cfg)
@@ -232,6 +234,8 @@ def execute_case(cfg: dict, bench: dict, sc_name: str, ctrl_name: str, seed: int
         row |= {"mpc_fallbacks": 0, "deadline_overruns": 0}
     ok = final <= ex["reach_tolerance"] and contact_steps == 0
     row["outcome"] = "success" if ok else "execution_failed"
+    if measure is not None:
+        row |= measure(engine, q[idx])
     return row
 
 

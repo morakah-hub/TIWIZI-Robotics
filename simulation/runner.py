@@ -224,7 +224,8 @@ class SimulationRunner:
     def __init__(self, config: dict):
         self.config = config
         actuation = CONTROLLER_ACTUATION[controller_kind(config["controller"])]
-        self.engine = SimulationEngine(config.get("environment", "table"), Panda(actuation=actuation))
+        self.engine = SimulationEngine(config.get("environment", "table"), Panda(actuation=actuation),
+                                       config.get("environment_overrides"))
         mismatch = config.get("controller_model", {})
         if mismatch:  # model-mismatch experiment: controllers get a wrong model, the plant stays exact
             self.engine.controller_model = self.engine.perturbed_model(mass_scale=mismatch.get("mass_scale", 1.0))

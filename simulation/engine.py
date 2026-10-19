@@ -27,9 +27,33 @@ def environment_path(name: str) -> Path:
     return path
 
 
-def build_spec(environment: str, robot: Panda) -> mujoco.MjSpec:
+def apply_overrides(env: mujoco.MjSpec, overrides: dict | None) -> None:
+    """Change environment geometry in the spec (the XML file is untouched).
+
+    `overrides` = {"bodies": {name: {"pos": [x, y, z]}}, "geoms": {name: {"size": [...], "pos": [...]}}}.
+    Used for episodes whose obstacle geometry differs from the file (v0.5.1); the
+    planner's collision checker copies the compiled model, so it sees the same geometry.
+    """
+    for kind, lookup, fields in (("bodies", env.body, ("pos",)), ("geoms", env.geom, ("pos", "size"))):
+        for name, values in ((overrides or {}).get(kind) or {}).items():
+            element = lookup(name)
+            if element is None:
+                raise ValueError(f"environment override: no {kind[:-1] if kind == 'geoms' else 'body'} named '{name}'")
+            unknown = set(values) - set(fields)
+            if unknown:
+                raise ValueError(f"environment override for '{name}': unsupported keys {sorted(unknown)}")
+            for field, value in values.items():
+                current = np.asarray(getattr(element, field), float)
+                value = np.asarray(value, float)
+                if value.shape != current.shape:
+                    raise ValueError(f"environment override {name}.{field}: expected {current.shape[0]} values")
+                setattr(element, field, value)
+
+
+def build_spec(environment: str, robot: Panda, overrides: dict | None = None) -> mujoco.MjSpec:
     """Return an MjSpec containing the environment with the robot attached."""
     env = mujoco.MjSpec.from_file(str(environment_path(environment)))
+    apply_overrides(env, overrides)
     mount = env.site(MOUNT_SITE)
     if mount is None:
         raise ValueError(f"Environment '{environment}' has no '{MOUNT_SITE}' site")
@@ -48,10 +72,11 @@ def build_spec(environment: str, robot: Panda) -> mujoco.MjSpec:
 class SimulationEngine:
     """Owns MjModel/MjData and exposes robot-level state and actuation."""
 
-    def __init__(self, environment: str = "table", robot: Panda | None = None):
+    def __init__(self, environment: str = "table", robot: Panda | None = None, overrides: dict | None = None):
         self.robot = robot or Panda()
         self.environment = environment
-        self.spec = build_spec(environment, self.robot)
+        self.overrides = overrides
+        self.spec = build_spec(environment, self.robot, overrides)
         self.model = self.spec.compile()
         self.data = mujoco.MjData(self.model)
 
