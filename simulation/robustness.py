@@ -14,13 +14,13 @@ Each (variant, seed) is an episode whose wall geometry is known at the start
    creation, exactly as in main.py) runs the episode in MuJoCo, measured by
    simulation.planning_benchmark.execute_case (contacts, clearance, final error).
 
-Clearance is reported twice. `*_clearance_mm` is the contact-based measure used in v0.5
-(`CollisionChecker.min_distance`, i.e. MuJoCo's `contact.dist` under a 100 mm margin).
-`*_exact_clearance_mm` is an independent measurement with `mj_geomDistance` (GJK) over
-every collidable robot/environment geom pair. They differ because MuJoCo's box-box
-collision routine reports approximate `contact.dist` for margin contacts (the Panda's
-fingertip pads are boxes): by up to ~5 mm too small and ~1 mm too large in this experiment
-(see docs/research/v0.5.1-demo-brief.md).
+Clearance is reported twice. `*_clearance_mm` is the checker's measure
+(`CollisionChecker.min_distance` under a 100 mm margin): MuJoCo's `contact.dist`, and since
+v0.5.2 `mj_geomDistance` for box-box pairs. `*_exact_clearance_mm` is an independent
+measurement with `mj_geomDistance` (GJK) over every collidable robot/environment geom pair.
+In v0.5.1 they differed because MuJoCo's box-box collision routine reports approximate
+`contact.dist` for margin contacts (the Panda's fingertip pads are boxes): by up to ~5 mm
+too small and ~1 mm too large in that experiment (docs/research/v0.5.1-demo-brief.md).
 
 All episodes are run sequentially, one model at a time (memory-bounded).
 """
@@ -75,6 +75,17 @@ class ExactClearance:
         return min(self.cap, min(mujoco.mj_geomDistance(self.model, self.data, a, b, self.cap, self._fromto)
                                  for a, b in self.pairs))
 
+    def at_checked_samples(self, path: list[np.ndarray], checker: CollisionChecker) -> float:
+        """Smallest distance over the configurations `checker` evaluates on the path's edges
+        (vertices included)."""
+        best = self.cap
+        for a, b in zip(path[:-1], path[1:]):
+            a, b = np.asarray(a, float), np.asarray(b, float)
+            n = checker.edge_samples(a, b)
+            for i in range(n + 1):
+                best = min(best, self.distance(a + (b - a) * (i / n)))
+        return best
+
     def path(self, path: list[np.ndarray], step: float = 0.0025) -> float:
         """Smallest distance along the straight joint edges, sampled every `step` (m) of robot motion."""
         best = self.cap
@@ -128,7 +139,8 @@ def plan_episode(exp: dict, variant: str, seed: int, engine: SimulationEngine, o
     mujoco.mj_forward(engine.model, engine.data)
     row = {"variant": variant, **wall_box(engine)}
     checker = CollisionChecker.from_engine(engine, clearance=s["clearance"], cartesian_step=s["cartesian_step"],
-                                           max_joint_step=s["max_joint_step"], limit_margin=s["joint_limit_margin"])
+                                           max_joint_step=s["max_joint_step"], limit_margin=s["joint_limit_margin"],
+                                           exact_box_box=s.get("exact_box_box", True))
     monitor = CollisionChecker.from_engine(engine, clearance=0.10, cartesian_step=s["cartesian_step"] / 4,
                                            limit_margin=0.0)
     start = np.asarray(exp["start"], float)
@@ -147,6 +159,7 @@ def plan_episode(exp: dict, variant: str, seed: int, engine: SimulationEngine, o
         planner = MotionPlanner.from_engine(engine, PlanningSettings.from_config(s))
         plan = planner.plan_to_position(np.asarray(exp["target"], float), start, seed=seed)
         row["path_min_exact_clearance_mm"] = 1e3 * exact.path(plan.path)
+        row["path_min_exact_clearance_samples_mm"] = 1e3 * exact.at_checked_samples(plan.path, planner.checker)
     return row
 
 

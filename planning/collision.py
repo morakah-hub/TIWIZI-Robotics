@@ -17,6 +17,21 @@ intended filtering, unchanged: contype/conaffinity bits, parent-child filtering,
 and explicit <exclude> pairs (Menagerie link0-link1, and the robot base-table
 exclude added by simulation/engine.py). The plant model is never modified.
 
+Exception (v0.5.2): box-box robot-environment pairs (the Panda's fingertip pads
+against box obstacles, the table top, walls). MuJoCo 3.16's box-box routine does
+not generate margin contacts reliably: it misses some pairs inside the margin
+(one 1.25 mm apart under a 20 mm margin) and misreports `contact.dist` by
+several mm, while it always detects penetration. With `exact_box_box` (default)
+the checker ignores MuJoCo's contacts for these pairs and asks
+`mj_geomDistance` instead, which matched certified distances on every audited
+pose (tools/audit_clearance.py, docs/research/v0.5.2-results.md). Only pairs
+that a conservative bound cannot rule out are queried (robot box center vs the
+obstacle's world AABB grown by clearance + the robot box's bounding radius);
+the others are provably at least the clearance apart. All other pair types (meshes vs boxes, cylinders,
+planes; boxes vs cylinders, planes) passed the same audit with MuJoCo's own
+margin contacts and stay with mj_collision. `exact_box_box=False` restores the
+v0.5 / v0.5.1 behavior (for comparisons only).
+
 Edges (straight joint-space segments q0 -> q1) are checked at interpolated
 configurations. The number of samples comes from a configuration-independent
 bound on how far any point of the robot's collision geometry can move:
@@ -32,8 +47,11 @@ if every sample keeps distance >= clearance, then every configuration on the
 edge keeps distance >= clearance - cartesian_step / 2 (each point is within
 half a step, along its path, of a sampled position; distance is 1-Lipschitz).
 With the defaults (clearance 20 mm, step 10 mm) that is >= 15 mm. This holds
-for MuJoCo's collision geometry (convex hulls of the meshes) and exact
-distance queries; it is not a statement about the real robot. Self-collision
+for MuJoCo's collision geometry (convex hulls of the meshes) and requires the
+per-sample answer "distance < clearance" to be exact. With `exact_box_box` it
+is, up to the audited accuracy of MuJoCo's queries (pair types audited on random
+poses, not proven); without it, box-box pairs break it (v0.5.1 finding). It is
+not a statement about the real robot. Self-collision
 pairs have margin 0, so for them the check is discrete only: a brief
 self-intersection between two samples could be missed (it would have to be
 shallower than the motion between samples).
@@ -48,6 +66,8 @@ from dataclasses import dataclass, field
 
 import mujoco
 import numpy as np
+
+_BOX = mujoco.mjtGeom.mjGEOM_BOX
 
 
 @dataclass
@@ -70,6 +90,7 @@ class CollisionChecker:
         cartesian_step: float = 0.01,
         max_joint_step: float = 0.05,
         limit_margin: float = 0.05,
+        exact_box_box: bool = True,
     ):
         if clearance < 0 or cartesian_step <= 0 or max_joint_step <= 0:
             raise ValueError("clearance must be >= 0, cartesian_step and max_joint_step > 0")
@@ -97,6 +118,24 @@ class CollisionChecker:
         m.opt.disableflags |= mujoco.mjtDisableBit.mjDSBL_MIDPHASE
         self.lever_arms = self._lever_arms(np.asarray(dof_adr))
         self.config_checks = 0  # configurations evaluated by MuJoCo (all calls)
+        self.exact_queries = 0  # mj_geomDistance calls for box-box pairs (all calls)
+
+        self.exact_box_box = bool(exact_box_box)
+        pairs = self._box_box_pairs() if self.exact_box_box else []
+        rob, envb = sorted({a for a, _ in pairs}), sorted({b for _, b in pairs})
+        self._ex_rob, self._ex_env = np.array(rob, dtype=int), np.array(envb, dtype=int)
+        self._ex_pair = np.zeros((len(rob), len(envb)), dtype=bool)  # [robot box, env box] pairs to check
+        for a, b in pairs:
+            self._ex_pair[rob.index(a), envb.index(b)] = True
+        self._ex_rbound = m.geom_rbound[self._ex_rob][:, None]
+        self._ex_half = m.geom_size[self._ex_env]
+        bodies = m.geom_bodyid[self._ex_env]
+        self._ex_static = bool(np.all(m.body_weldid[bodies] == 0) and np.all(m.body_mocapid[bodies] < 0))
+        self._ex_aabb = None  # obstacle boxes' world AABBs (center, half-size), cached when static
+        self._ex_threshold = (None, None)  # (cap, query radius per pair; -inf = not a pair)
+        self._ex_skip = np.zeros((m.ngeom, m.ngeom), dtype=bool)  # MuJoCo's contacts for these pairs are ignored
+        for a, b in pairs:
+            self._ex_skip[a, b] = self._ex_skip[b, a] = True
 
     @classmethod
     def from_engine(cls, engine, **kwargs) -> "CollisionChecker":
@@ -104,6 +143,23 @@ class CollisionChecker:
         joints) stay at their current positions, e.g. the open gripper."""
         return cls(engine.model, engine.data.qpos, engine.arm_qpos_adr, engine.arm_dof_adr,
                    engine._robot_body_ids(), engine.joint_limits, **kwargs)
+
+    def _box_box_pairs(self) -> list[tuple[int, int]]:
+        """(robot box geom, environment box geom) pairs that MuJoCo's filters let collide."""
+        m = self.model
+        live = (m.geom_contype != 0) | (m.geom_conaffinity != 0)
+        boxes = live & (m.geom_type == _BOX)
+        excluded = {(int(s) >> 16, int(s) & 0xFFFF) for s in m.exclude_signature[: m.nexclude]}
+        pairs = []
+        for a in np.nonzero(boxes & self._is_robot_geom)[0]:
+            for b in np.nonzero(boxes & ~self._is_robot_geom)[0]:
+                if not ((m.geom_contype[a] & m.geom_conaffinity[b]) or (m.geom_contype[b] & m.geom_conaffinity[a])):
+                    continue
+                ba, bb = int(m.geom_bodyid[a]), int(m.geom_bodyid[b])
+                if (ba, bb) in excluded or (bb, ba) in excluded:
+                    continue
+                pairs.append((int(a), int(b)))
+        return pairs
 
     # ------------------------------------------------------------------ geometry bound
 
@@ -161,12 +217,50 @@ class CollisionChecker:
         mujoco.mj_collision(self.model, d)
         self.config_checks += 1
 
-    def _robot_contacts(self):
+    def _exact_distances(self, cap: float):
+        """(robot geom, env geom, distance) for box-box robot-environment pairs closer than cap,
+        after _collide. A pair is queried only if the robot box's center lies inside the obstacle
+        box's world AABB grown by cap + the robot box's bounding radius. Otherwise the center is
+        at least that far from the AABB, hence from the obstacle, along some axis, and no point
+        of the robot box can be within cap: those pairs are provably >= cap apart."""
+        if not self._ex_pair.size:
+            return
         m, d = self.model, self.data
-        for c in d.contact[: d.ncon]:
-            b1, b2 = m.geom_bodyid[c.geom1], m.geom_bodyid[c.geom2]
-            if b1 in self.robot_bodies or b2 in self.robot_bodies:
-                yield b1, b2, float(c.dist)
+        aabb = self._ex_aabb
+        if aabb is None:
+            rot = d.geom_xmat[self._ex_env].reshape(-1, 3, 3)
+            aabb = (d.geom_xpos[self._ex_env].copy(), np.einsum("kij,kj->ki", np.abs(rot), self._ex_half))
+            if self._ex_static:
+                self._ex_aabb = aabb
+        center, half = aabb
+        last_cap, threshold = self._ex_threshold
+        if last_cap != cap:
+            threshold = np.where(self._ex_pair, cap + self._ex_rbound, -np.inf)
+            self._ex_threshold = (cap, threshold)
+        gap = (np.abs(d.geom_xpos[self._ex_rob][:, None, :] - center) - half).max(axis=2)
+        n_env = len(self._ex_env)
+        for k in np.flatnonzero(gap < threshold):
+            a, b = int(self._ex_rob[k // n_env]), int(self._ex_env[k % n_env])
+            self.exact_queries += 1
+            dist = mujoco.mj_geomDistance(m, d, a, b, cap, None)
+            if dist < cap:
+                yield a, b, float(dist)
+
+    def _contact_arrays(self):
+        """geom1, geom2, dist of MuJoCo's contacts, without the pairs handled by _exact_distances."""
+        con = self.data.contact
+        g1, g2, dist = con.geom1, con.geom2, con.dist
+        keep = ~self._ex_skip[g1, g2]
+        return g1[keep], g2[keep], dist[keep]
+
+    def _robot_contacts(self):
+        m = self.model
+        if self.data.ncon:
+            g1, g2, dist = self._contact_arrays()
+            for k in np.nonzero(self._is_robot_geom[g1] | self._is_robot_geom[g2])[0]:
+                yield m.geom_bodyid[g1[k]], m.geom_bodyid[g2[k]], float(dist[k])
+        for a, b, dist in self._exact_distances(self.clearance):
+            yield m.geom_bodyid[a], m.geom_bodyid[b], dist
 
     def in_collision(self, q: np.ndarray) -> bool:
         """True if q penetrates or comes closer than the clearance (ignores joint limits)."""
@@ -201,10 +295,13 @@ class CollisionChecker:
         self._collide(q)
         m = self.model
         best = self.clearance
-        for c in self.data.contact[: self.data.ncon]:
-            r1, r2 = self._is_robot_geom[c.geom1], self._is_robot_geom[c.geom2]
-            if r1 != r2:
-                best = min(best, float(c.dist))
+        if self.data.ncon:
+            g1, g2, dist = self._contact_arrays()
+            env = self._is_robot_geom[g1] != self._is_robot_geom[g2]
+            if env.any():
+                best = min(best, float(dist[env].min()))
+        for _, _, dist in self._exact_distances(self.clearance):
+            best = min(best, dist)
         return best
 
     # ------------------------------------------------------------------ edges

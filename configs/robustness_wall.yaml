@@ -24,6 +24,7 @@ planning:                      # same as configs/benchmark_planning.yaml / plann
   clearance: 0.02
   cartesian_step: 0.01
   max_joint_step: 0.05
+  exact_box_box: true          # v0.5.2: box-box robot/obstacle pairs via mj_geomDistance (false = v0.5 contacts)
   joint_limit_margin: 0.05
   rrt: {step_size: 0.3, max_time: 5.0, max_nodes: 20000, max_iterations: 20000, try_direct: true}
   shortcut: {enabled: true, iterations: 100}

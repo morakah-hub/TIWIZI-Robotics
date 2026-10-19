@@ -35,6 +35,7 @@ class PlanningSettings:
     cartesian_step: float = 0.01       # m: max motion of any robot point between edge samples
     max_joint_step: float = 0.05       # rad: max joint motion between edge samples
     joint_limit_margin: float = 0.05   # rad kept from the joint limits
+    exact_box_box: bool = True         # box-box robot-environment pairs via mj_geomDistance (v0.5.2)
     rrt: RRTSettings = field(default_factory=RRTSettings)
     shortcut: bool = True
     shortcut_iterations: int = 100
@@ -87,7 +88,8 @@ class MotionPlanner:
     def from_engine(cls, engine, settings: PlanningSettings | None = None, kinematics: ArmKinematics | None = None):
         s = settings or PlanningSettings()
         checker = CollisionChecker.from_engine(engine, clearance=s.clearance, cartesian_step=s.cartesian_step,
-                                               max_joint_step=s.max_joint_step, limit_margin=s.joint_limit_margin)
+                                               max_joint_step=s.max_joint_step, limit_margin=s.joint_limit_margin,
+                                               exact_box_box=s.exact_box_box)
         return cls(checker, kinematics or ArmKinematics(engine, limit_margin=s.joint_limit_margin), s)
 
     def _next_seed(self) -> int:

@@ -1,6 +1,6 @@
-"""Demo video (v0.5.1): the Panda reaching over the wall, rendered offscreen from MuJoCo.
+"""Demo video (v0.5.1, re-labelled v0.5.2): the Panda reaching over the wall, rendered offscreen from MuJoCo.
 
-    python tools/render_demo_video.py                         # -> results/video/v0.5.1_demo.webp
+    python tools/render_demo_video.py                         # -> results/video/v0.5.2_demo.webp
     python tools/render_demo_video.py --include-unsafe        # add the unchecked direct move (collides)
     python tools/render_demo_video.py --output demo.webp --fps 25 --width 960 --height 540
     python tools/render_demo_video.py --frames-dir frames     # also save every frame as PNG (for ffmpeg)
@@ -21,6 +21,11 @@ Clips:
 Output is an animated WebP written frame by frame with Pillow (constant memory;
 no ffmpeg needed). Convert to MP4 with ffmpeg if available, or record the viewer
 (see docs/research/v0.5.1-demo-brief.md).
+
+v0.5.2: the planner uses the corrected collision checker (exact distances for the
+fingertip boxes, docs/research/v0.5.2-results.md); the title card says so. The
+v0.5.1 video (results/video/v0.5.1_demo.webp) is historical evidence: existing
+files are never overwritten unless --overwrite is given.
 """
 
 import argparse
@@ -41,6 +46,7 @@ from simulation.runner import SimulationRunner, load_config  # noqa: E402
 DEMO = PROJECT_ROOT / "configs" / "planning_demo.yaml"
 ROBUSTNESS = PROJECT_ROOT / "configs" / "robustness_wall.yaml"
 BLOCKED_RGBA = (0.95, 0.15, 0.15, 0.85)
+VERSION = "v0.5.2"
 
 
 class WebPStream:
@@ -103,6 +109,10 @@ class Video:
                            fill=(0, 0, 0, 150))
             draw.text((self.w - tw - 2 * pad, self.big.size + 2 * pad + pad // 2), status, font=self.small,
                       fill=(255, 255, 255, 255))
+        tw = draw.textlength(VERSION, font=self.small)  # every frame says which version rendered it
+        y = self.h - box_h - line_h - pad
+        draw.rectangle((self.w - tw - 2 * pad, y, self.w, y + line_h + pad // 2), fill=(0, 0, 0, 150))
+        draw.text((self.w - tw - pad, y + pad // 4), VERSION, font=self.small, fill=(255, 220, 120, 255))
         return Image.alpha_composite(img, layer).convert("RGB")
 
     def card(self, title: str, lines: list[str], seconds: float) -> None:
@@ -154,8 +164,9 @@ def demo_config(planning: bool) -> dict:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="Render the v0.5.1 motion-planning demo video (offscreen, MuJoCo)")
-    p.add_argument("--output", default=str(PROJECT_ROOT / "results" / "video" / "v0.5.1_demo.webp"))
+    p = argparse.ArgumentParser(description=f"Render the {VERSION} motion-planning demo video (offscreen, MuJoCo)")
+    p.add_argument("--output", default=str(PROJECT_ROOT / "results" / "video" / f"{VERSION}_demo.webp"))
+    p.add_argument("--overwrite", action="store_true", help="Replace an existing output file")
     p.add_argument("--fps", type=int, default=25)
     p.add_argument("--width", type=int, default=960)
     p.add_argument("--height", type=int, default=540)
@@ -169,14 +180,20 @@ def main() -> None:
     p.add_argument("--distance", type=float, default=1.55)
     p.add_argument("--lookat", type=float, nargs=3, default=[0.40, 0.0, 0.62])
     args = p.parse_args()
+    if Path(args.output).exists() and not args.overwrite:
+        raise SystemExit(f"{args.output} exists (earlier videos are kept as evidence); choose another --output "
+                         "or pass --overwrite")
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     video = Video(args)
     legend = "green: planned path followed (end effector)   orange: raw RRT-Connect path   red: blocked / invalid path"
 
-    video.card("Collision-aware motion planning in MuJoCo (Robotics Lab v0.5)",
+    exact = load_config(DEMO)["task"]["planning"].get("exact_box_box", True)
+    video.card(f"Collision-aware motion planning in MuJoCo (Robotics Lab {VERSION})",
                ["Franka Panda, torque-actuated, torque MPC controller, real-time playback.",
                 "Task: move the hand from the left of the wall to the right of it (0.45, -0.25, 0.50) m.",
-                "Planner: joint-space RRT-Connect + shortcutting, 20 mm clearance, run once before motion."], 4.0)
+                "Planner: joint-space RRT-Connect + shortcutting, 20 mm clearance, run once before motion.",
+                "Collision checker: exact distances for the fingertip boxes (v0.5.2 fix)" if exact else
+                "Collision checker: MuJoCo margin contacts only (v0.5 / v0.5.1 behaviour)"], 4.0)
 
     # 1. Planning on.
     cfg = demo_config(True)

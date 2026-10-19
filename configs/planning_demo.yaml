@@ -41,6 +41,7 @@ task:
     clearance: 0.02         # m kept from the environment at every checked configuration
     cartesian_step: 0.01    # m: max motion of any robot point between edge samples
     max_joint_step: 0.05    # rad: max joint motion between edge samples
+    exact_box_box: true     # v0.5.2: box-box robot/obstacle pairs via mj_geomDistance (false = v0.5 contacts)
     joint_limit_margin: 0.05
     rrt:
       step_size: 0.3        # weighted joint-space extension step

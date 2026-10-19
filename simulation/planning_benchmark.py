@@ -4,7 +4,12 @@ Run via planning_benchmark.py at the repo root; scenarios in configs/benchmark_p
 
 Part 1 (planning only) plans every scenario with every seed and records the
 outcome of every run, failures included. Each successful path is re-validated
-with an independently built checker and its clearance is measured.
+with an independently built checker (always the corrected v0.5.2 checker, also
+when the planner runs with `exact_box_box: false`) and its clearance is measured:
+`path_min_clearance_mm` with the checker's distance (exact for box-box pairs
+since v0.5.2), `path_min_exact_clearance_*` with mj_geomDistance over every
+robot-environment pair, at the planner's own edge samples and densely (every
+1 mm of robot motion) in between.
 
 Part 2 (execution) builds the normal SimulationRunner for each executable
 scenario (planning happens there, at task creation, exactly as in main.py),
@@ -89,15 +94,20 @@ def plan_case(engine: SimulationEngine, sc_name: str, sc: dict, settings: dict, 
     }
     if plan.success:
         # Independent re-check with a freshly built checker, and the path's true clearance.
+        from simulation.robustness import ExactClearance  # (robustness imports this module)
+
         fresh = CollisionChecker.from_engine(engine, clearance=settings["clearance"],
                                              cartesian_step=settings["cartesian_step"],
                                              max_joint_step=settings["max_joint_step"],
-                                             limit_margin=settings["joint_limit_margin"])
+                                             limit_margin=settings["joint_limit_margin"], exact_box_box=True)
         ok, why = fresh.path_valid(plan.path)
         monitor = CollisionChecker.from_engine(engine, clearance=0.10, cartesian_step=settings["cartesian_step"] / 4,
                                                limit_margin=0.0)
+        exact = ExactClearance(engine)
         row |= {"path_revalidated": ok, "revalidation_reason": why,
-                "path_min_clearance_mm": 1e3 * path_clearance(monitor, plan.path)}
+                "path_min_clearance_mm": 1e3 * path_clearance(monitor, plan.path),
+                "path_min_exact_clearance_samples_mm": 1e3 * exact.at_checked_samples(plan.path, planner.checker),
+                "path_min_exact_clearance_mm": 1e3 * exact.path(plan.path, step=0.001)}
         if "target" in sc:
             row["goal_ee_error_mm"] = 1e3 * float(np.linalg.norm(planner.kin.fk(plan.q) - np.asarray(sc["target"])))
     return row
@@ -138,6 +148,9 @@ def summarize(rows: list[dict], baselines: dict) -> list[dict]:
             if any(r["ik_valid"] is not None for r in rs) else float("nan"),
             "revalidated": sum(bool(r.get("path_revalidated")) for r in ok),
             "path_min_clearance_mm": float(min(r["path_min_clearance_mm"] for r in ok)) if ok else float("nan"),
+            "path_min_exact_clearance_samples_mm": float(min(r["path_min_exact_clearance_samples_mm"] for r in ok))
+            if ok else float("nan"),
+            "path_min_exact_clearance_mm": float(min(r["path_min_exact_clearance_mm"] for r in ok)) if ok else float("nan"),
             "v04_ik_only": baselines.get(sc, ""),
         })
     return out
@@ -320,8 +333,8 @@ def _f(x, spec="{:.3f}"):
 def markdown_tables(summary: list[dict], exec_rows: list[dict]) -> str:
     lines = ["## Planning (all seeds)", "",
              "| scenario | success | statuses | direct blocked | time mean / median / p95 (s) | nodes | checks | "
-             "raw -> smoothed (rad) | vertices | min clearance (mm) | v0.4 IK-only |",
-             "|---|---|---|---|---|---|---|---|---|---|---|"]
+             "raw -> smoothed (rad) | vertices | min clearance (mm) | exact: samples / dense (mm) | v0.4 IK-only |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for s in summary:
         st = ", ".join(f"{k} {v}" for k, v in s["statuses"].items())
         lines.append(
@@ -329,7 +342,8 @@ def markdown_tables(summary: list[dict], exec_rows: list[dict]) -> str:
             f"{_f(s['time_mean_s'])} / {_f(s['time_median_s'])} / {_f(s['time_p95_s'])} | {_f(s['nodes_mean'], '{:.0f}')} | "
             f"{_f(s['collision_checks_mean'], '{:.0f}')} | {_f(s['raw_length_mean_rad'], '{:.2f}')} -> "
             f"{_f(s['smoothed_length_mean_rad'], '{:.2f}')} | {_f(s['smoothed_vertices_mean'], '{:.1f}')} | "
-            f"{_f(s['path_min_clearance_mm'], '{:.1f}')} | {s['v04_ik_only']} |")
+            f"{_f(s['path_min_clearance_mm'], '{:.1f}')} | {_f(s['path_min_exact_clearance_samples_mm'], '{:.1f}')} / "
+            f"{_f(s['path_min_exact_clearance_mm'], '{:.1f}')} | {s['v04_ik_only']} |")
     if exec_rows:
         lines += ["", "## Execution in MuJoCo", "",
                   "| scenario | controller | seed | mode | outcome | planned / reached (s) | RMS / max err (rad) | "

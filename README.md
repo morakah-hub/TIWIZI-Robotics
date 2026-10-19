@@ -25,6 +25,10 @@ built-in interactive viewer shows the result.
   and position change between episodes (known at episode start) and the robot replans
   (see [v0.5.1](#v051-demo-video-and-wall-robustness-experiment) and
   [`docs/research/v0.5.1-demo-brief.md`](docs/research/v0.5.1-demo-brief.md)).
+- **v0.5.2:** collision-checker correctness: MuJoCo's box-box margin contacts are unreliable,
+  so the fingertip boxes are now checked against box obstacles with `mj_geomDistance`, after an
+  audit of every robot/obstacle pair type (see [v0.5.2](#v052-collision-checker-correctness) and
+  [`docs/research/v0.5.2-results.md`](docs/research/v0.5.2-results.md)).
 
 All motion is produced by MuJoCo physics: the controller sends commands to the
 Panda's actuators and `mj_step` integrates the dynamics. Joint positions are
@@ -117,16 +121,37 @@ mass errors (-25% to +25%), push directions and sensor noise for the torque cont
 ## Run the tests
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests -v                  # 176 tests (1 expected failure, see v0.5.1 brief), ~2.5 min
+.\.venv\Scripts\python.exe -m pytest tests -v                  # 189 tests, ~3 min
 .\.venv\Scripts\python.exe -m pytest tests\test_planning.py tests\test_planning_demo.py tests\test_planning_benchmark.py -v   # v0.5 planner tests (~1 min)
 ```
+
+## v0.5.2: collision-checker correctness
+
+Report: [`docs/research/v0.5.2-results.md`](docs/research/v0.5.2-results.md).
+
+```powershell
+.\.venv\Scripts\python.exe main.py --config configs\planning_demo.yaml --headless   # corrected wall demo
+.\.venv\Scripts\python.exe tools\render_demo_video.py        # -> results\video\v0.5.2_demo.webp (v0.5.1 video kept)
+.\.venv\Scripts\python.exe tools\audit_clearance.py          # MuJoCo distance queries vs certified distances, per pair type
+.\.venv\Scripts\python.exe tools\profile_collision.py        # checker cost and correctness, v0.5 vs v0.5.2
+.\.venv\Scripts\python.exe -m pytest tests\test_clearance.py -v
+```
+
+- MuJoCo 3.16 misses box-box contacts inside the margin (as close as 1.85 mm under a 20 mm
+  margin) and misreports their distance by up to 7 mm. All other pair types in the scenes, and
+  `mj_geomDistance`, were correct on 44,000 audited poses.
+- The checker (`planning.exact_box_box: true`) asks `mj_geomDistance` for box-box robot/obstacle
+  pairs that a conservative AABB bound cannot rule out. `false` reproduces v0.5 for comparisons.
+- Effect: with the v0.5 checker, 3 of 113 benchmark plans came within 18.5-19.9 mm; now every
+  plan keeps >= 20 mm at its samples (>= 19.998 mm densely in between). Success rates and execution
+  accuracy are unchanged. Median planning time rises 6-46% in the obstacle scenes.
 
 ## v0.5.1: demo video and wall-robustness experiment
 
 Research brief: [`docs/research/v0.5.1-demo-brief.md`](docs/research/v0.5.1-demo-brief.md).
 
 ```powershell
-.\.venv\Scripts\python.exe tools\render_demo_video.py                    # ~31 s demo video -> results\video\v0.5.1_demo.webp
+.\.venv\Scripts\python.exe tools\render_demo_video.py                    # demo video -> results\video\v0.5.2_demo.webp (the 31 s v0.5.1 render is kept)
 .\.venv\Scripts\python.exe tools\render_demo_video.py --include-unsafe   # adds the unsafe baseline (checks off, arm hits the wall)
 .\.venv\Scripts\python.exe robustness_experiment.py                      # 6 wall variants x 5 seeds, torque MPC + CTC -> results\robustness_<timestamp>
 .\.venv\Scripts\python.exe robustness_experiment.py --no-execution       # planning + old-plan checks only
@@ -438,7 +463,8 @@ retried blindly.
 v0.5 status (details in `docs/research/v0.5-results.md`):
 
 - Collision checking is discrete. Robot-environment clearance is certified to 15 mm along
-  planned edges (for MuJoCo's convex-hull geometry); self-collision is checked at samples only.
+  planned edges (for MuJoCo's convex-hull geometry, given exact per-sample distances; since
+  v0.5.2 these are audited, not proven); self-collision is checked at samples only.
 - The world is static: no moving obstacles and no replanning during execution. The
   controllers do not know about obstacles, so safety relies on tracking the planned reference.
 - RRT-Connect is probabilistically complete only. A timeout does not prove that no path exists.
@@ -523,9 +549,9 @@ tasks/reach.py           Cartesian (x, y, z) target reaching via IK (optionally 
 tasks/planned_joint.py   joint-waypoint task whose moves follow planned paths (v0.5)
 simulation/planning_benchmark.py  planning benchmark scenarios, metrics, CSV/JSON/plots
 simulation/robustness.py wall-variant episodes: old-plan re-check, replanning, execution (v0.5.1)
-tests/                   test_simulation (v0.1), test_mpc (v0.2), test_torque, test_reach, test_benchmark_v03, test_trajectory, test_v04, test_planning* (v0.5), test_robustness (v0.5.1)
-tools/                   MPC audit, diagnostics, profiling, timing, sweep and plotting scripts (plot_v05.py: v0.5 figures; render_demo_video.py: v0.5.1 video)
-docs/research/           v0.3, v0.4, v0.5 reports, v0.5.1 brief, worklogs, benchmark CSVs and figures
+tests/                   test_simulation (v0.1), test_mpc (v0.2), test_torque, test_reach, test_benchmark_v03, test_trajectory, test_v04, test_planning* (v0.5), test_robustness (v0.5.1), test_clearance (v0.5.2)
+tools/                   MPC audit, diagnostics, profiling, timing, sweep and plotting scripts (plot_v05.py: v0.5 figures; render_demo_video.py: demo video; audit_clearance.py, profile_collision.py: v0.5.2)
+docs/research/           v0.3, v0.4, v0.5, v0.5.2 reports, v0.5.1 brief, worklogs, benchmark CSVs and figures
 ```
 
 `tasks/pick_place.py` is a placeholder for a later version.

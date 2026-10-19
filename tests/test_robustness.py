@@ -128,12 +128,30 @@ def test_box_box_penetration_is_always_detected():
     assert hits > 100
 
 
-@pytest.mark.xfail(strict=True, reason="MuJoCo 3.16 box-box collision misses margin contacts: this fingertip-pad-sized "
-                   "box is 1.25 mm from the wall (mj_geomDistance) yet no contact is generated under a 20 mm margin. "
-                   "The v0.5 checker relies on these contacts for its clearance, so for box-box robot/environment pairs "
-                   "(Panda fingertip pads vs box obstacles) the 20 mm / 15 mm clearance is not guaranteed. "
-                   "See docs/research/v0.5.1-demo-brief.md. Remove the xfail once the checker handles it.")
-def test_box_box_margin_contact_is_generated_inside_the_margin():
-    _, d, true = _box_pair([-0.0115, 0.0325, -0.1393], [-0.7845, -0.4828, -0.2754, -0.275])
+NEAR_MISS_POSE = ([-0.0115, 0.0325, -0.1393], [-0.7845, -0.4828, -0.2754, -0.275])  # pad 1.25 mm from the wall
+
+
+def test_mujoco_box_box_still_misses_this_margin_contact():
+    """The MuJoCo 3.16 behavior the v0.5.2 checker works around (v0.5.1 finding): this
+    fingertip-pad-sized box is 1.25 mm from the wall yet no contact is generated under a
+    20 mm margin. If this starts failing after a MuJoCo upgrade, re-run tools/audit_clearance.py
+    before relying on box-box margin contacts; the checker does not need them."""
+    _, d, true = _box_pair(*NEAR_MISS_POSE)
     assert 0 < true < 0.005
-    assert d.ncon > 0
+    assert d.ncon == 0
+
+
+def test_checker_rejects_box_box_near_miss_inside_the_margin():
+    """Was the strict xfail `test_box_box_margin_contact_is_generated_inside_the_margin` in
+    v0.5.1 (the v0.5 checker relied on that contact). The v0.5.2 checker answers box-box
+    robot/environment pairs with mj_geomDistance, so the same pose is rejected."""
+    import mujoco
+
+    from planning.collision import CollisionChecker
+
+    m = mujoco.MjModel.from_xml_string(BOX_PAIR)
+    q = np.r_[NEAR_MISS_POSE[0], np.asarray(NEAR_MISS_POSE[1]) / np.linalg.norm(NEAR_MISS_POSE[1])]
+    args = (m, np.zeros(m.nq), np.arange(7), np.arange(6), [m.body("pad").id], np.tile([-10.0, 10.0], (7, 1)))
+    rep = CollisionChecker(*args, clearance=0.02, limit_margin=0.0).check(q)
+    assert not rep.valid and rep.reason.startswith("within clearance (1.2 mm < 20 mm)")
+    assert CollisionChecker(*args, clearance=0.02, limit_margin=0.0, exact_box_box=False).check(q).valid  # v0.5
