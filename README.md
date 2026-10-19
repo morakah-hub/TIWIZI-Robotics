@@ -17,6 +17,10 @@ built-in interactive viewer shows the result.
   fast-motion results, constraint-violation reporting and tightening, an offset-free
   torque MPC with a disturbance observer, and end-effector orientation metrics
   (see [v0.4](#v04-feasible-trajectories-constraint-diagnostics-disturbance-rejection)).
+- **v0.5:** collision-aware motion planning: joint-space RRT-Connect with
+  clearance-checked edges, shortcut smoothing and multiple IK postures, executed by the
+  existing controllers through the v0.4 trajectory generator, plus an obstacle-avoidance
+  demo and a planning benchmark (see [v0.5](#v05-collision-aware-motion-planning)).
 
 All motion is produced by MuJoCo physics: the controller sends commands to the
 Panda's actuators and `mj_step` integrates the dynamics. Joint positions are
@@ -109,8 +113,80 @@ mass errors (-25% to +25%), push directions and sensor noise for the torque cont
 ## Run the tests
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests -v                  # 122 tests, ~2 min
+.\.venv\Scripts\python.exe -m pytest tests -v                  # 162 tests, ~2.5 min
+.\.venv\Scripts\python.exe -m pytest tests\test_planning.py tests\test_planning_demo.py tests\test_planning_benchmark.py -v   # v0.5 planner tests (~1 min)
 ```
+
+## v0.5: collision-aware motion planning
+
+Full report: [`docs/research/v0.5-results.md`](docs/research/v0.5-results.md); development log:
+[`docs/research/v0.5-worklog.md`](docs/research/v0.5-worklog.md).
+
+**Watch the arm go around an obstacle** (MuJoCo viewer, torque MPC):
+
+```powershell
+.\.venv\Scripts\python.exe main.py --config configs\planning_demo.yaml
+```
+
+The arm starts left of a blue wall and reaches a target on the right, then returns. The
+straight joint-space move would sweep the hand through the wall. The planner finds a route
+over it before the simulation starts (~0.25 s). The green line is the end-effector path the
+arm follows, the faint orange line is the raw RRT-Connect path before shortcutting, and the
+red sphere marks the current target. The terminal prints, per target, whether the direct
+edge was blocked, the planning time, nodes, collision checks and path length.
+
+Compare with the same goals without the planner:
+
+```powershell
+.\.venv\Scripts\python.exe main.py --config configs\planning_demo.yaml --no-planning                     # blocked target rejected, arm stays put
+.\.venv\Scripts\python.exe main.py --config configs\planning_demo.yaml --no-planning --unchecked-direct  # UNSAFE comparison: drives into the wall
+.\.venv\Scripts\python.exe main.py --config configs\planning_demo.yaml --controller ctc                  # computed-torque control instead
+.\.venv\Scripts\python.exe main.py --config configs\planning_demo.yaml --headless                        # summary incl. contact steps
+.\.venv\Scripts\python.exe main.py --config configs\planning_demo.yaml --plan-seed 3                     # a different random route
+```
+
+Planning works for any config: `task.planning.enabled: true` (or `--planning`) on a
+`cartesian_reach` or `joint_target` task. Free moves are unchanged; blocked moves follow the
+planned path, stopping briefly at each via point. A target that cannot be planned is rejected
+with a reason (unreachable, no collision-free IK posture, invalid start, timeout, node budget,
+no path). A joint-waypoint move that cannot be planned stops with `Motion planning failed`.
+The direct move is never used as a substitute.
+
+How it works (`planning/`):
+
+- **Collision checking** on a private model copy. The robot keeps 20 mm from the environment
+  (MuJoCo contact margins), and edges are sampled so no point of the robot moves more than
+  10 mm between checks. That certifies at least 15 mm everywhere on a planned edge. This is
+  discrete checking with a clearance argument, not continuous collision detection;
+  self-collision is checked at samples only.
+- **RRT-Connect** in joint space with a lever-arm-weighted metric. Time, node and iteration
+  budgets each end the search with their own status.
+- **Multiple IK postures** for Cartesian targets: from the current posture, the rest posture,
+  nearby perturbations and random seeds. A posture is used only if IK converged and it is
+  collision-free with clearance.
+- **Shortcut smoothing**, collision-checked, keeping the raw path as a fallback.
+
+Results (20 seeds per scenario, all reported):
+
+| scenario | planning success | median time | path raw → smoothed (rad) |
+|---|---|---|---|
+| wall (demo) | 20/20 | 0.26 s | 3.72 → 1.57 |
+| obstacles scene, blocked pair | 20/20 | 0.19 s | 3.06 → 1.12 |
+| narrow passage (wall under a ceiling) | 20/20 | 1.38 s | 10.27 → 5.59 |
+| unreachable / start in collision / goal in collision | 0/20 each, with the correct reason | | |
+
+In MuJoCo, all 24 planned executions (torque MPC and CTC, 3 seeds, 4 scenes) reached the
+target within 0.1 mm, with 0 contact steps and at least 16.2 mm measured clearance. The
+unchecked direct moves collided in all 8 runs (1005-1581 contact steps).
+
+```powershell
+.\.venv\Scripts\python.exe planning_benchmark.py --no-execution                    # planning statistics, 11 scenarios x 20 seeds
+.\.venv\Scripts\python.exe planning_benchmark.py --execution-only --scenarios wall  # closed-loop execution of one scenario
+.\.venv\Scripts\python.exe planning_benchmark.py                                     # both (~10 min; needs free memory)
+```
+
+Results go to `results/planning_<timestamp>/` (`results.json`, `planning_runs.csv`,
+`planning_summary.csv`, `execution_runs.csv`, `summary.md`, plots).
 
 ## v0.4: feasible trajectories, constraint diagnostics, disturbance rejection
 
@@ -340,6 +416,16 @@ retried blindly.
 
 ## Known limitations and next steps
 
+v0.5 status (details in `docs/research/v0.5-results.md`):
+
+- Collision checking is discrete. Robot-environment clearance is certified to 15 mm along
+  planned edges (for MuJoCo's convex-hull geometry); self-collision is checked at samples only.
+- The world is static: no moving obstacles and no replanning during execution. The
+  controllers do not know about obstacles, so safety relies on tracking the planned reference.
+- RRT-Connect is probabilistically complete only. A timeout does not prove that no path exists.
+- Paths stop at every via point (rest to rest). Blending them into one smooth trajectory, with
+  the blended curve collision-checked, is the obvious next step. Orientation is not planned.
+
 v0.4 status (details in `docs/research/v0.4-results.md`):
 
 - Both MPCs are linear MPC (one linearization per update), not nonlinear MPC. The
@@ -356,8 +442,8 @@ v0.3 status:
 - (Fixed in v0.4 by the disturbance observer, see above.) The model-based controllers were
   only as good as their model: with masses 15% off, torque MPC went from 2.8 urad to 1.9 mrad
   and computed torque to 5 mrad; without an observer they deflect 12-35 mrad under a 30 N push.
-- Reaching uses position-only IK with straight joint-space motion; obstacles
-  are detected, not avoided.
+- (Addressed in v0.5 by motion planning.) Reaching used position-only IK with straight
+  joint-space motion; obstacles were detected, not avoided.
 - The v0.2 servo MPC still saturates on 13-25% of physics steps at speed and
   falls back on 43 of 450 wrist updates (275 before the v0.3 fix).
 
@@ -390,8 +476,12 @@ configs/default.yaml     environment, waypoints, timing, PID gains, MPC settings
 configs/benchmark.yaml   benchmark scenarios and controller variants
 configs/reach.yaml       Cartesian reaching targets (extends default.yaml)
 configs/benchmark_robustness.yaml  v0.4 mass-error / disturbance / noise sweep
+configs/planning_demo.yaml         v0.5 obstacle-avoidance demo (wall scene, torque MPC, planning on)
+configs/benchmark_planning.yaml    v0.5 planning benchmark scenarios
 benchmark.py             CLI: headless controller comparison
-environments/*.xml       scenes (table, empty, obstacles) with a robot_mount site and target marker
+planning_benchmark.py    CLI: motion-planning benchmark (planning statistics + execution)
+environments/*.xml       scenes (table, empty, obstacles, planning_demo, planning_narrow) with a robot_mount site and target marker
+planning/                v0.5 motion planning: collision checker, RRT-Connect, shortcut, IK candidates, planner facade, viewer markers
 robots/panda.py          Panda description and model loading; position-servo or torque-motor variant
 robots/models/franka_emika_panda/   official MuJoCo Menagerie model (unmodified, see SOURCE.txt)
 simulation/engine.py     builds the scene (environment + robot via MjSpec), steps physics, reads state
@@ -408,10 +498,12 @@ simulation/kinematics.py FK, Jacobian, damped least-squares IK, collision checks
 simulation/benchmark.py  benchmark scenarios, metrics, CSV/JSON/plots
 tasks/joint_target.py    joint-waypoint task (fixed or feasibility-checked timing)
 tasks/trajectory.py      min-jerk / double-S timing, time scaling, feasibility checks (v0.4)
-tasks/reach.py           Cartesian (x, y, z) target reaching via IK
-tests/                   test_simulation (v0.1), test_mpc (v0.2), test_torque, test_reach, test_benchmark_v03, test_trajectory, test_v04
-tools/                   MPC audit, diagnostics, profiling, timing, sweep and plotting scripts
-docs/research/           v0.3 and v0.4 reports, worklogs, benchmark CSVs and figures
+tasks/reach.py           Cartesian (x, y, z) target reaching via IK (optionally through the planner)
+tasks/planned_joint.py   joint-waypoint task whose moves follow planned paths (v0.5)
+simulation/planning_benchmark.py  planning benchmark scenarios, metrics, CSV/JSON/plots
+tests/                   test_simulation (v0.1), test_mpc (v0.2), test_torque, test_reach, test_benchmark_v03, test_trajectory, test_v04, test_planning* (v0.5)
+tools/                   MPC audit, diagnostics, profiling, timing, sweep and plotting scripts (plot_v05.py: v0.5 figures)
+docs/research/           v0.3, v0.4 and v0.5 reports, worklogs, benchmark CSVs and figures
 ```
 
 `tasks/pick_place.py` is a placeholder for a later version.

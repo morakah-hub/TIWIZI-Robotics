@@ -240,7 +240,8 @@ def execute_case(cfg: dict, bench: dict, sc_name: str, ctrl_name: str, seed: int
 
 def run_planning_benchmark(bench_path: Path = PLANNING_BENCHMARK_CONFIG, out_dir: Path | None = None,
                            scenarios: list[str] | None = None, seeds: int | None = None,
-                           execution: bool = True, plots: bool = True, verbose: bool = True) -> dict:
+                           execution: bool = True, plots: bool = True, verbose: bool = True,
+                           planning: bool = True) -> dict:
     bench = load_bench(bench_path)
     base = load_config()
     names = scenarios or list(bench["scenarios"])
@@ -248,7 +249,7 @@ def run_planning_benchmark(bench_path: Path = PLANNING_BENCHMARK_CONFIG, out_dir
     engines: dict[str, SimulationEngine] = {}
 
     rows, baselines = [], {}
-    for name in names:
+    for name in (names if planning else []):
         sc = bench["scenarios"][name]
         eng = engines.setdefault(sc["environment"], SimulationEngine(sc["environment"]))
         baselines[name] = ik_only_baseline(eng, sc)
@@ -301,7 +302,7 @@ def run_planning_benchmark(bench_path: Path = PLANNING_BENCHMARK_CONFIG, out_dir
                     w.writeheader()
                     w.writerows(data)
         (out_dir / "summary.md").write_text(markdown_tables(summary, exec_rows), encoding="utf-8")
-        if plots:
+        if plots and rows:
             report["plots"] = save_plots(out_dir, rows, names)
     return report
 
