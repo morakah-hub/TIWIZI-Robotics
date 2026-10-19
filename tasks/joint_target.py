@@ -3,7 +3,8 @@
 Each segment is a straight joint-space move from the previous waypoint to the
 next, timed by a rest-to-rest profile (tasks/trajectory.py), so position,
 velocity and acceleration are continuous and start/end at rest. After each
-move the reference holds still for `hold_time` seconds. The task only produces
+move the reference holds still for `hold_time` seconds (or per-move
+`move_times` / `hold_times`, used for the via points of planned paths). The task only produces
 references; it never moves the robot itself.
 
 Without `limits`, every move takes exactly `move_time` with the minimum-jerk
@@ -57,6 +58,8 @@ class JointTargetTask:
         limits: KinematicLimits | None = None,
         torque_fn=None,
         torque_limits: np.ndarray | None = None,
+        move_times: list[float] | None = None,
+        hold_times: list[float] | None = None,
     ):
         self.waypoints = np.asarray(waypoints, dtype=float)
         if self.waypoints.ndim != 2 or len(self.waypoints) < 2:
@@ -81,13 +84,21 @@ class JointTargetTask:
         self.limits = limits
         n = len(self.waypoints)
         count = n if loop else n - 1
-        # One plan per move; without limits this is the plain quintic of `move_time`.
+        # Per-move requested duration and hold (v0.5: planned paths pass through via
+        # points with no hold); default: move_time and hold_time for every move.
+        self.move_times = [move_time] * count if move_times is None else [float(x) for x in move_times]
+        self.hold_times = [hold_time] * count if hold_times is None else [float(x) for x in hold_times]
+        if len(self.move_times) != count or len(self.hold_times) != count:
+            raise ValueError(f"move_times and hold_times need one entry per move ({count})")
+        if min(self.move_times) <= 0 or min(self.hold_times) < 0:
+            raise ValueError("move_times must be > 0 and hold_times >= 0")
+        # One plan per move; without limits this is the plain quintic of the requested time.
         self.segments: list[SegmentPlan] = [
-            plan_segment(self.waypoints[k], self.waypoints[(k + 1) % n], move_time, limits, profile,
+            plan_segment(self.waypoints[k], self.waypoints[(k + 1) % n], self.move_times[k], limits, profile,
                          torque_fn, torque_limits)
             for k in range(count)
         ]
-        self._starts = np.r_[0.0, np.cumsum([s.move_time + hold_time for s in self.segments])]
+        self._starts = np.r_[0.0, np.cumsum([s.move_time + h for s, h in zip(self.segments, self.hold_times)])]
 
     @property
     def time_scaled(self) -> bool:
@@ -97,10 +108,10 @@ class JointTargetTask:
     @property
     def segment_time(self) -> float:
         """Duration of each move + hold. Only defined when all moves have the same duration."""
-        durations = {round(s.move_time, 12) for s in self.segments}
+        durations = {round(s.move_time + h, 12) for s, h in zip(self.segments, self.hold_times)}
         if len(durations) != 1:
             raise ValueError("moves have different durations; use segment_bounds(k)")
-        return self.segments[0].move_time + self.hold_time
+        return self.segments[0].move_time + self.hold_times[0]
 
     def segment_bounds(self, k: int) -> tuple[float, float, float]:
         """(start, end of move, end of hold) of segment k within one pass."""

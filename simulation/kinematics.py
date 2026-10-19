@@ -115,8 +115,12 @@ class ArmKinematics:
                 return found
         return []
 
-    def solve_ik(self, target: np.ndarray, seed: np.ndarray, tol: float = 1e-4, max_iter: int = 300) -> IKResult:
+    def solve_ik(self, target: np.ndarray, seed: np.ndarray, tol: float = 1e-4, max_iter: int = 300,
+                 rest: np.ndarray | None = None) -> IKResult:
+        """DLS IK from `seed`. The null-space term pulls towards `rest` (default: the rest
+        posture); passing the seed itself keeps solutions near different seeds distinct."""
         target = np.asarray(target, dtype=float)
+        q_rest = self.q_rest if rest is None else np.asarray(rest, dtype=float)
         q = np.clip(np.asarray(seed, dtype=float), self.q_min, self.q_max)
         lam2 = self.damping**2
         err = np.inf
@@ -129,15 +133,17 @@ class ArmKinematics:
             JJt = J @ J.T
             dq = J.T @ np.linalg.solve(JJt + lam2 * np.eye(3), e)
             J_pinv = J.T @ np.linalg.inv(JJt + 1e-9 * np.eye(3))
-            dq += self.null_gain * (np.eye(len(q)) - J_pinv @ J) @ (self.q_rest - q)
+            dq += self.null_gain * (np.eye(len(q)) - J_pinv @ J) @ (q_rest - q)
             step = np.abs(dq).max()
             if step > self.max_step:
                 dq *= self.max_step / step
             q = np.clip(q + dq, self.q_min, self.q_max)
         return IKResult(q, False, err, max_iter, f"IK did not converge (closest {1e3 * err:.1f} mm)")
 
-    def plan_target(self, target: np.ndarray, q_from: np.ndarray, tol: float = 1e-4) -> IKResult:
-        """IK (seeded from q_from, then from the rest posture) plus collision checks."""
+    def plan_target(self, target: np.ndarray, q_from: np.ndarray, tol: float = 1e-4,
+                    check_path: bool = True) -> IKResult:
+        """IK (seeded from q_from, then from the rest posture) plus collision checks.
+        check_path=False skips the straight-path check (explicit unsafe comparison mode)."""
         best = None
         for seed in (q_from, self.q_rest):
             res = self.solve_ik(target, seed, tol)
@@ -151,7 +157,7 @@ class ArmKinematics:
         hit = self.contacts(best.q)
         if hit:
             return IKResult(best.q, False, best.error, best.iterations, f"collision at goal: {hit[0][0]}-{hit[0][1]}")
-        hit = self.path_contacts(q_from, best.q)
+        hit = self.path_contacts(q_from, best.q) if check_path else []
         if hit:
             return IKResult(best.q, False, best.error, best.iterations, f"collision on path: {hit[0][0]}-{hit[0][1]}")
         return best

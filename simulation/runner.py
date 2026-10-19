@@ -8,6 +8,11 @@ Each physics step (model.opt.timestep):
   4. mj_step integrates the dynamics
 
 The controller is chosen by config["controller"]["type"]: joint_pid or joint_mpc.
+
+With config["task"]["planning"]["enabled"] (v0.5) the task is built from
+collision-free joint paths found by the motion planner (planning/). Planning
+happens once, here, when the task is built; the controllers only see the
+resulting joint reference.
 """
 
 import threading
@@ -26,10 +31,12 @@ from controllers.mpc import JointMPCController, MPCWeights
 from controllers.pid import JointPIDController
 from controllers.prediction import MuJoCoPredictionModel
 from controllers.torque_mpc import TorqueMPCController, TorqueMPCWeights
+from planning.motion_planner import MotionPlanner, PlanningSettings
 from robots.panda import Panda
 from simulation.engine import PROJECT_ROOT, SimulationEngine
 from simulation.kinematics import ArmKinematics
 from tasks.joint_target import JointTargetTask
+from tasks.planned_joint import PlannedJointTask
 from tasks.reach import CartesianReachTask
 from tasks.trajectory import KinematicLimits
 
@@ -222,6 +229,7 @@ class SimulationRunner:
         if mismatch:  # model-mismatch experiment: controllers get a wrong model, the plant stays exact
             self.engine.controller_model = self.engine.perturbed_model(mass_scale=mismatch.get("mass_scale", 1.0))
 
+        self.planner: MotionPlanner | None = None
         self.task = self._build_task(config["task"])
         # Optional measurement noise (v0.4): controllers see q + n_q, qd + n_qd (Gaussian, fixed seed).
         # Metrics always use the true state.
@@ -238,6 +246,9 @@ class SimulationRunner:
         for i, target in enumerate(getattr(self.task, "waypoint_targets", [])):
             if target is not None:
                 self.waypoint_ee[i] = target
+        goal_index = getattr(self.task, "goal_index", None)
+        if goal_index is not None:  # planned via points show the waypoint they lead to
+            self.waypoint_ee = self.waypoint_ee[goal_index]
         self.reset()
 
     def reset(self) -> None:
@@ -272,13 +283,32 @@ class SimulationRunner:
                 e.model.actuator_forcerange[e.arm_actuator_ids]).max(axis=1)
         return opts
 
+    def _make_planner(self, plan_cfg: dict, kinematics: ArmKinematics | None = None) -> MotionPlanner:
+        self.planner = MotionPlanner.from_engine(self.engine, PlanningSettings.from_config(plan_cfg), kinematics)
+        return self.planner
+
     def _build_task(self, task_cfg: dict):
         kind = task_cfg.get("type", "joint_target")
         move_time, hold_time = task_cfg.get("move_time", 3.0), task_cfg.get("hold_time", 1.0)
         timing = self.trajectory_options(task_cfg.get("trajectory"))
+        plan_cfg = dict(task_cfg.get("planning") or {})
+        planning = bool(plan_cfg.get("enabled", False))
         if kind == "joint_target":
             waypoints = task_cfg["waypoints"]
             self.waypoint_names = list(waypoints)
+            if planning:
+                planner = self._make_planner(plan_cfg)
+                return PlannedJointTask(
+                    list(waypoints.values()),
+                    plan=planner.plan_joint,
+                    move_time=move_time,
+                    hold_time=hold_time,
+                    joint_limits=self.engine.joint_limits,
+                    loop=task_cfg.get("loop", True),
+                    path_move_time=plan_cfg.get("segment_time"),
+                    names=self.waypoint_names,
+                    **timing,
+                )
             return JointTargetTask(
                 list(waypoints.values()),
                 move_time=move_time,
@@ -297,13 +327,23 @@ class SimulationRunner:
             tol = ik_cfg.get("tolerance", 1e-4)
             targets = [(t["name"], t["position"]) for t in task_cfg["targets"]]
             start = np.asarray(task_cfg.get("start", self.engine.robot.home_qpos), dtype=float)
+            if planning:
+                planner = self._make_planner({**plan_cfg, "ik": {"tolerance": tol, **(plan_cfg.get("ik") or {})}},
+                                             self.kinematics)
+                plan = planner.plan_to_position
+            else:
+                # IK + straight-path collision check (v0.3). check_path: false skips the path
+                # check: an explicit, unsafe comparison mode that may drive into obstacles.
+                check_path = bool(ik_cfg.get("check_path", True))
+                plan = lambda pos, q_from: self.kinematics.plan_target(pos, q_from, tol, check_path=check_path)
             task = CartesianReachTask(
                 targets,
                 start,
-                plan=lambda pos, q_from: self.kinematics.plan_target(pos, q_from, tol),
+                plan=plan,
                 move_time=move_time,
                 hold_time=hold_time,
                 joint_limits=self.engine.joint_limits,
+                path_move_time=plan_cfg.get("segment_time") if planning else None,
                 **timing,
             )
             self.waypoint_names = ["start"] + [p.name for p in task.reachable]
@@ -359,6 +399,9 @@ class SimulationRunner:
         threads_before = set(threading.enumerate())
         try:
             with mujoco.viewer.launch_passive(m, d) as viewer:
+                if self.config.get("viewer", {}).get("show_planned_path", True):
+                    with viewer.lock():
+                        self.draw_planned_paths(viewer.user_scn)
                 self._viewer_loop(viewer, duration, realtime)
         finally:
             # MuJoCo's passive viewer keeps tearing down its OpenGL context on a
@@ -366,6 +409,16 @@ class SimulationRunner:
             # finishes crashes with an access violation on Windows, so wait for it.
             for thread in set(threading.enumerate()) - threads_before:
                 thread.join(timeout=5.0)
+
+    def draw_planned_paths(self, scene) -> int:
+        """Add the planned end-effector paths (green: executed, orange: raw RRT) to a scene."""
+        from planning.visualization import draw_planned_paths
+
+        planned = getattr(self.task, "planned_paths", [])
+        if not planned:
+            return 0
+        kin = ArmKinematics(self.engine)
+        return draw_planned_paths(scene, kin.fk, planned)
 
     def _viewer_loop(self, viewer, duration: float | None, realtime: bool) -> None:
         d = self.engine.data
