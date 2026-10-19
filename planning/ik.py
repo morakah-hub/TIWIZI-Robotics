@@ -3,10 +3,13 @@
 The Panda has 7 joints and the IK fixes only the 3-D position, so a target has
 a 4-D family of joint solutions (elbow up/down, wrist flips, ...). Some are in
 collision or too close to an obstacle while others are free. Seeds: the
-configuration the arm comes from, the rest posture, then uniformly random
-configurations within the joint limits (seeded generator). For random seeds
-the IK null-space term pulls towards the seed itself, so they converge to
-different postures instead of all collapsing onto the rest-biased one.
+configuration the arm comes from, the rest posture, `local_seeds` Gaussian
+perturbations of the current configuration (sigma `local_sigma` rad; they
+favour postures similar to the current one, which tend to be connected to it),
+then uniformly random configurations within the joint limits (seeded
+generator). For perturbed and random seeds the IK null-space term pulls
+towards the seed itself, so they converge to different postures instead of
+all collapsing onto the rest-biased one.
 
 A solution is a candidate only if IK converged (error < tol) *and* the
 collision checker accepts it (joint limits with margin, no contact, clearance).
@@ -48,11 +51,16 @@ def ik_candidates(
     weights: np.ndarray | None = None,
     dedupe: float = 0.05,
     max_candidates: int | None = None,
+    local_seeds: int = 0,
+    local_sigma: float = 0.5,
 ) -> IKCandidates:
     target = np.asarray(target, float)
     q_from = np.asarray(q_from, float)
     rng = np.random.default_rng(seed)
     seeds = [(q_from, None), (kin.q_rest, None)]
+    for _ in range(local_seeds):
+        s = np.clip(q_from + rng.normal(0.0, local_sigma, len(q_from)), kin.q_min, kin.q_max)
+        seeds.append((s, s))
     for _ in range(random_seeds):
         s = rng.uniform(kin.q_min, kin.q_max)
         seeds.append((s, s))

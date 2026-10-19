@@ -11,9 +11,9 @@ visualization.py  planned-path markers for MuJoCo's viewer scene
 from planning.collision import CollisionChecker, CollisionReport
 from planning.motion_planner import MotionPlan, MotionPlanner, PlanningSettings
 from planning.rrt_connect import PlanStatus, RRTConnect, RRTResult, RRTSettings
-from planning.shortcut import ShortcutResult, shortcut
+from planning.shortcut import ShortcutResult
 
 __all__ = [
     "CollisionChecker", "CollisionReport", "MotionPlan", "MotionPlanner", "PlanningSettings",
-    "PlanStatus", "RRTConnect", "RRTResult", "RRTSettings", "ShortcutResult", "shortcut",
+    "PlanStatus", "RRTConnect", "RRTResult", "RRTSettings", "ShortcutResult",
 ]

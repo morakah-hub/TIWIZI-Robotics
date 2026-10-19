@@ -7,7 +7,10 @@ RRT paths zig-zag. Two passes shorten them while keeping every edge valid:
 2. Random shortcuts (seeded): pick two points uniformly by path length, possibly
    in the middle of edges; if the straight edge between them is valid, replace
    the path between them. New vertices lie on already-validated edges, inside
-   the joint box (it is convex), so only the new edge needs checking.
+   the joint box (it is convex), but they and the shortened old edges are
+   checked again: discrete checking only certifies points between samples to
+   clearance - cartesian_step / 2, and the final re-validation samples them anew.
+   Without this, long runs failed re-validation and fell back to the raw path.
 
 Pruning runs again at the end. The result is re-validated vertex by vertex and
 edge by edge; if that ever fails the original path is returned unchanged.
@@ -81,7 +84,11 @@ def shortcut(
         old = (np.linalg.norm((a - p[i1 + 1]) * w) + (cum[i2] - cum[i1 + 1]) + np.linalg.norm((p[i2] - b) * w))
         if old - np.linalg.norm((b - a) * w) <= min_gain:
             continue
-        if not checker.edge_valid(a, b):
+        # The new vertices and the shortened pieces of the old edges are re-sampled at new
+        # positions, so check them like path_valid will (a point on a validated edge is only
+        # certified to clearance - cartesian_step / 2, not to the full clearance).
+        if not (checker.edge_valid(a, b) and checker.is_valid(a) and checker.is_valid(b)
+                and checker.edge_valid(p[i1], a) and checker.edge_valid(b, p[i2 + 1])):
             continue
         new = p[: i1 + 1]
         if np.linalg.norm(a - p[i1]) > 1e-9:

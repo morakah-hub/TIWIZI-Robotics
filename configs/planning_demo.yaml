@@ -52,7 +52,9 @@ task:
       enabled: true
       iterations: 100
     ik:
-      random_seeds: 12      # random IK seeds besides the current and rest postures
+      random_seeds: 12      # uniformly random IK seeds (besides the current and rest postures)
+      local_seeds: 8        # IK seeds perturbed around the current configuration (sigma 0.5 rad)
+      time_split: true      # each posture gets a fair share of the remaining planning time
       max_candidates: 4     # collision-free postures attempted per target
 
 controller:
