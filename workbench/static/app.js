@@ -109,6 +109,10 @@ function drawWorkspace() {
     ctx.fillStyle = "#f2555a";
     for (const l of $("f-targets").value.trim().split(/\n+/)) { const t = l.trim().split(/[\s,]+/).map(Number); if (t.length === 3) { const [x, y] = wsXY(t[0], t[1]); ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill(); } }
   }
+  if (S.scan && S.scan.key === $("f-scenario").value + JSON.stringify(S.req && S.req.obstacle)) {
+    const colors = { found: "rgba(60,207,122,.55)", blocked: "rgba(242,85,90,.75)", not_found: "rgba(139,154,171,.6)" };
+    for (const p of S.scan.points) { const [x, y] = wsXY(p.x, p.y); ctx.fillStyle = colors[p.class]; ctx.beginPath(); ctx.arc(x, y, 2.6, 0, 7); ctx.fill(); }
+  }
   ctx.fillStyle = "#8b9aab"; ctx.fillText("+x", c.width / 2 + 4, 10); ctx.fillText("+y ←", 4, c.height - 6);
 }
 function wsInit() {
@@ -274,7 +278,8 @@ function renderResult() {
     sec.push({ type: "values", title: "Measured outcome", table: rows });
     if (m.criterion) sec.push({ type: "", text: m.criterion });
   } else sec.push({ text: st.state === "running" ? "Run in progress …" : "No finished run yet. Choose a scenario and press Run (or type 'help' in the console)." });
-  if (T && T.available) sec.push({ type: "", title: "Recorded settings", table: T.summary.map(l => [l]) });
+  if (r && T && T.available) sec.push({ type: "", title: "Settings of the recorded run", table: T.summary.map(l => [l]) });
+  else if (st.pending_summary) sec.push({ type: "", title: "Pending settings (used by the next Run)", table: st.pending_summary.map(l => [l]) });
   renderSections(sec);
 }
 
@@ -327,6 +332,13 @@ async function init() {
     $(id).addEventListener("change", () => { drawWorkspace(); applySettings(); });
   document.querySelectorAll(".presets button").forEach(b => b.onclick = () => { $("f-payload").value = b.dataset.mass; applySettings(); });
   $("btn-apply").onclick = applySettings;
+  $("btn-scan").onclick = async () => {
+    if (!(await applySettings())) return;
+    $("scan-legend").textContent = "scanning ...";
+    try { const r = await api("/api/scan", {}); r.key = $("f-scenario").value + JSON.stringify(S.req && S.req.obstacle); S.scan = r;
+      $("scan-legend").innerHTML = `<span style="color:#3ccf7a">● found ${r.counts.found}</span> <span style="color:#f2555a">● blocked ${r.counts.blocked}</span> <span style="color:#8b9aab">● not found ${r.counts.not_found}</span>`;
+      $("scan-legend").title = r.note; drawWorkspace();
+    } catch (e) { $("scan-legend").textContent = e.message; } };
   $("btn-check").onclick = async () => {
     if (!(await applySettings())) return;
     $("apply-msg").className = "msg"; $("apply-msg").textContent = "checking (IK search on a private model) ...";

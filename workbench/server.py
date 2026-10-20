@@ -168,6 +168,8 @@ class _Handler(BaseHTTPRequestHandler):
                 if self.wb.on_quit is not None:
                     self.wb.on_quit()
                 return None
+            if url.path == "/api/scan":
+                return self._json(insp.reach_scan(s.request))
             if url.path == "/api/sandbox":
                 return self._json(insp.sandbox(body))
             if url.path == "/api/experiment":

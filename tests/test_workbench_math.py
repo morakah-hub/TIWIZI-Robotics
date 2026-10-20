@@ -149,3 +149,15 @@ def test_guided_experiment_keeps_and_explains_the_failure(tmp_path):
     finally:
         s.close()
     assert not s.alive
+
+
+def test_workspace_scan_separates_blocked_from_not_found():
+    from workbench.inspect import reach_scan
+    r = reach_scan(RunRequest(scenario="pick_place_obstacle"), step=0.06)
+    by = {(round(p["x"], 2), round(p["y"], 2)): p for p in r["points"]}
+    assert r["counts"]["found"] > 0 and r["counts"]["blocked"] > 0
+    blocked = [p for p in r["points"] if p["class"] == "blocked"]
+    assert all(abs(p["y"]) < 0.15 for p in blocked)          # only next to the obstacle (y = +-0.02)
+    assert by[(0.54, 0.22)]["class"] == "found"
+    free = reach_scan(RunRequest(scenario="pick_place"), step=0.06)
+    assert free["counts"]["blocked"] == 0

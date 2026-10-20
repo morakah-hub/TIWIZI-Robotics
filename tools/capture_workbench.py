@@ -110,6 +110,10 @@ async def main_async(args):
                 await asyncio.sleep(pause)
 
             await snap("01_start", 3)
+            await cmd("load obstacle", 1.5)
+            await p.js("document.getElementById('btn-scan').click()")
+            await asyncio.sleep(4.0)
+            await snap("01b_workspace_scan_obstacle", 3)
             await cmd("load pick; controller mpc; observer on; payload 1.15", 1.5)
             await snap("02_configured", 3)
             await cmd("run")

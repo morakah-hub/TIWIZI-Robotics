@@ -558,6 +558,64 @@ def sandbox(params: dict) -> dict:
     ]}
 
 
+# ------------------------------------------------------------------ workspace scan (bounded, private models)
+
+
+def reach_scan(request: RunRequest, step: float = 0.03) -> dict:
+    """Classify candidate object positions on a grid over the supported table region for the prescribed top-down
+    grasp: 'found' (pose IK converged for grasp and pre-grasp and both pass the collision checks of the descend
+    phase), 'blocked' (IK converged but a collision check failed), 'not_found' (the IK search from two seeds did
+    not converge - not a proof of physical unreachability). Uses private scratch models only."""
+    from planning.collision import CollisionChecker
+    from simulation.kinematics import ArmKinematics
+    from tasks.pick_place import top_down_rotation
+    from workbench.api import TABLE_XY
+    from workbench.session import scene_engine
+    if request.spec.kind != "pick_place":
+        raise RequestError("the reachability scan is for the pick-and-place scenarios")
+    e = scene_engine(request)
+    kin = ArmKinematics(e)
+    chk = CollisionChecker.from_engine(e)
+    m = e.model
+    obj_adr = m.jnt_qposadr[m.joint("object_free").id]
+    gripper = chk.body_geoms("hand", "left_finger", "right_finger")
+    obj = chk.body_geoms("object")
+    R = top_down_rotation(0.0)
+    z = 0.40 + 0.03
+    xs = np.arange(TABLE_XY["x"][0], TABLE_XY["x"][1] + 1e-9, step)
+    ys = np.arange(TABLE_XY["y"][0], TABLE_XY["y"][1] + 1e-9, step)
+    points, counts = [], {"found": 0, "blocked": 0, "not_found": 0}
+    seed_prev = kin.q_rest
+    for x in xs:
+        for y in ys:
+            qpos = e.data.qpos.copy()
+            qpos[obj_adr:obj_adr + 3] = [x, y, z]
+            chk.set_fixed_qpos(qpos)
+            chk.clear_allowed()
+            sols = []
+            for p in ([x, y, z + 0.115], [x, y, z + 0.015]):
+                r = None
+                for seed in (seed_prev, kin.q_rest):
+                    r = kin.solve_pose_ik(np.array(p), R, seed, max_iter=300)
+                    if r.success:
+                        break
+                sols.append(r)
+            if not all(r.success for r in sols):
+                cls, why = "not_found", "IK search did not converge"
+            else:
+                seed_prev = sols[0].q
+                pre_ok = chk.check(sols[0].q)
+                chk.allow(gripper, obj, 0.005)
+                grasp_ok = chk.check(sols[1].q)
+                cls = "found" if pre_ok.valid and grasp_ok.valid else "blocked"
+                why = "" if cls == "found" else (pre_ok.reason or grasp_ok.reason)
+            counts[cls] += 1
+            points.append({"x": float(x), "y": float(y), "class": cls, "reason": why})
+    return {"step": step, "points": points, "counts": counts,
+            "note": "Top-down grasp only; 'not_found' means the IK search from two seeds failed, not that the pose "
+                    "is physically unreachable. Planning and the full task can still fail at 'found' positions."}
+
+
 # ------------------------------------------------------------------ pre-flight check of a request
 
 

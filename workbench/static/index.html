@@ -42,6 +42,8 @@
       <div class="xy"><span class="swatch obj"></span>object x <input type="number" id="f-ox" step="0.01"> y <input type="number" id="f-oy" step="0.01"></div>
       <div class="xy"><span class="swatch place"></span>place&nbsp; x <input type="number" id="f-px" step="0.01"> y <input type="number" id="f-py" step="0.01"></div>
       <p class="hint">Grasp policy: prescribed top-down grasp, finger axis along world x (fixed).</p>
+      <div class="row"><button id="btn-scan" title="Classify object positions for the top-down grasp (private scratch model)">Scan workspace</button>
+        <span id="scan-legend" class="legend"></span></div>
     </div>
     <div class="opt" data-opt="targets">
       <label>Reach targets <span class="unit">x y z (m), one per line</span><textarea id="f-targets" rows="3"></textarea></label>

@@ -30,6 +30,7 @@ COMMANDS (case-insensitive; join several with ';'; units: m, kg, N, s, rad)
   force <body> <N> dir <x> <y> <z> at <t> for <d>   e.g. 'force hand 20 dir 0 0 -1 at 3 for 0.5';  'force off'
   noise <q_std> <qd_std> [seed <n>]                 arm measurement noise (rad, rad/s);  'noise off'
   check                         pre-flight: validation, IK search for the key poses, start collisions
+  scan                          workspace scan for the top-down grasp (pick-and-place), shown in the editor
   run | pause | resume | stop | reset
   step [n]                      n physics steps (2 ms each);  'step interval' = one controller interval
   speed <x> | speed max         real-time factor of the live run (physics timestep unchanged)
@@ -194,6 +195,13 @@ class CommandConsole:
             from workbench.inspect import preflight
             checks = preflight(s.request)
             return [("ok   " if c["ok"] else "FAIL ") + f"{c['check']}: {c['detail']}" for c in checks], {}
+        if cmd == "scan":
+            from workbench.inspect import reach_scan
+            r = reach_scan(s.request)
+            c = r["counts"]
+            return [f"workspace scan ({1e3 * r['step']:.0f} mm grid, top-down grasp): {c['found']} solution found, "
+                    f"{c['blocked']} collision-blocked, {c['not_found']} search did not find a solution",
+                    r["note"]], {"scan": r}
         if cmd in ("run", "start", "go"):
             s.act("run")
             return ["run requested: " + "; ".join(s.request.summary()[:2])], {}

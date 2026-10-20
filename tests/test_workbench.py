@@ -149,7 +149,7 @@ def test_session_runs_pauses_steps_stops_resets_and_runs_again(session):
     fid, jpg = session.latest_frame()
     assert jpg[:2] == b"\xff\xd8" and fid > 0
     saved = sorted(p.name for p in session.runs_dir.iterdir())
-    assert len(saved) == 2
+    assert len(saved) == 2   # the stopped run and the successful one; never-started scenes are not saved
     rec = Recording.load(session.runs_dir / saved[-1])
     assert rec.result["outcome"] == "success" and len(rec.t) > 100
 
@@ -198,3 +198,34 @@ def test_http_server_serves_ui_and_api_and_closes():
     finally:
         wb.close()
     assert not wb.session.alive
+
+
+def test_run_after_changing_settings_uses_the_new_settings(session):
+    wait(session, {"ready"})                      # the default scene is built at start-up
+    session.configure(scenario="pick_place", controller="torque_ctc", payload_kg=1.15, mpc_snapshots=False)
+    session.act("run")
+    wait(session, {"running", "finished", "failed"})
+    m = session.live.engine.model
+    assert m.body_mass[m.body("object").id] == pytest.approx(1.15)
+    assert session.live.request.controller == "torque_ctc"
+    session.act("stop")
+    wait(session, {"finished", "failed"})
+
+
+def test_idle_edits_preview_the_scene_and_keep_the_last_result(session):
+    session.configure(scenario="pick_place", controller="torque_ctc", payload_kg=0.4, mpc_snapshots=False)
+    session.act("speed", value=0)
+    session.act("run")
+    wait(session, {"running"})
+    session.configure(payload_kg=1.15)                 # during the run: no preview, applies next time
+    wait(session, {"finished", "failed"}, timeout=180)
+    time.sleep(0.5)
+    assert session.status.state in ("finished", "failed") and session.last_result is not None
+    session.configure(scenario="pick_place_obstacle")  # idle edit: the viewport scene is rebuilt as a preview
+    t0 = time.time()
+    while time.time() - t0 < 30 and session.live.request.scenario != "pick_place_obstacle":
+        time.sleep(0.1)
+    assert session.live.request.scenario == "pick_place_obstacle" and session.status.state == "ready"
+    m = session.live.engine.model
+    assert m.body_mass[m.body("object").id] == pytest.approx(1.15)
+    assert session.last_result is not None             # the previous result stays until a new run starts

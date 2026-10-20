@@ -43,6 +43,14 @@ worker's time; at "max" speed the viewport updates about 5 times per second.
 | Pick and place (open table) | v0.6 physical pick-and-place | torque MPC, CTC | payload, object and target position, contact and gripper presets, seed, force pulse, noise |
 | Pick and place around an obstacle | as above, with a static box | torque MPC, CTC | as above, plus obstacle |
 
+While no run is active, edits rebuild the scene in the viewport as a preview (once after a burst of edits);
+during a run they only change the pending settings. **Scan workspace** (pick-and-place, or the command `scan`)
+classifies object positions on a 30 mm grid for the top-down grasp on a private model: green = IK solution
+found and collision checks passed, red = collision-blocked, grey = the IK search did not find a solution (not a
+proof of unreachability; planning can still fail at green points).
+
+![Workspace scan around the obstacle](research/figures/v0.7-01b_workspace_scan_obstacle.jpg)
+
 Unsupported combinations are refused with a reason. For example, pick-and-place with the position-servo
 controllers was never validated. The grasp is the prescribed top-down grasp with the finger axis along
 world x; there is no grasp-orientation control because the backend does not support one. **Check** (or the
@@ -63,7 +71,7 @@ payload 0.40        object 0.50 0.20       place 0.50 -0.20       target 0.45 0.
 obstacle pos 0.5 0 0.49     obstacle size 0.08 0.02 0.09     obstacle default
 contact v0.6-working | mujoco-default      grip strong | weak      seed 3
 force hand 20 dir 0 0 -1 at 3 for 0.5     force off      noise 0.0005 0.005 seed 7      noise off
-check     run     pause     resume     step [n]     step interval     stop     reset     speed 2 | max
+check     scan     run     pause     resume     step [n]     step interval     stop     reset     speed 2 | max
 replay [run_id]     seek 6.0     play [speed]     live
 show mpc | motion | dynamics | planning | explain | sandbox | experiments | runs | result
 explain [t]       compare payload | observer | controllers | contact | grip | force | noise
@@ -226,6 +234,6 @@ print(inspect.explain(rec, 6.0)["lines"])
 - **Noise and forces:** measurement noise is applied only to the arm controller's joint observations. The
   supervisor's decisions, the object pose and all metrics use the true simulated state. Force pulses act on
   the plant only; the controllers never receive them.
-- **Not implemented:** actuation-delay presets (optional stretch) and a workspace reachability scan.
+- **Not implemented:** actuation-delay presets (optional stretch) and joint-space goal/preview controls.
 - **Rendering:** offscreen MuJoCo rendering is CPU-heavy on this laptop (about 11 ms per 960 × 600 frame
   without shadows, about 55 ms with them). The "high" quality preset turns shadows on.

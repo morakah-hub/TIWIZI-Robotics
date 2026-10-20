@@ -10,7 +10,8 @@ Lifecycle and thread ownership
   time, 0 = as fast as possible); the physics timestep is never changed. Rendering happens at most
   `fps` times per second of wall time, independent of the physics rate.
 * Configuration (`configure`) changes the *pending* request only. It is applied by `reset` / `run`,
-  never to an active trajectory.
+  never to an active trajectory. When no run is active the pending scene is rebuilt as a preview
+  (coalesced: once after a burst of edits), so the viewport shows what will run.
 * `close()` stops the run, closes the renderers on the worker thread and joins the thread.
 * Replay renders recorded `qpos` into a separate MjData of a separately built model; it never touches the
   live plant.
@@ -125,7 +126,8 @@ def _arrow(scene, origin, vector, rgba=(1.0, 0.15, 0.6, 1.0), scale=0.01, width=
 
 
 class Session:
-    def __init__(self, quality: str = "medium", fps: float = 20.0, runs_dir=RUNS_DIR, autostart: bool = True):
+    def __init__(self, quality: str = "medium", fps: float = 20.0, runs_dir=RUNS_DIR, autostart: bool = True,
+                 show_initial_scene: bool = True):
         self.lock = threading.Lock()
         self.request = RunRequest()
         self.status = RunStatus(message="ready: choose a scenario and press Run")
@@ -149,10 +151,13 @@ class Session:
         self._dirty = True
         self._step_budget = 0
         self.on_run_finished: list = []   # callbacks(session, RunResult), called on the worker thread
+        self._preview_pending = False
         self.experiment: dict | None = None
         self._thread = threading.Thread(target=self._loop, name="workbench-sim", daemon=True)
         if autostart:
             self._thread.start()
+            if show_initial_scene:
+                self.act("reset")   # build the default scene so the viewport shows the robot from the start
 
     # ------------------------------------------------------------------ public API (any thread)
 
@@ -161,6 +166,8 @@ class Session:
         req = self.request.replace(**changes).validate()
         with self.lock:
             self.request = req
+            # Preview only when no run is active; edits during a run wait for the next run/reset.
+            self._preview_pending = self.status.state not in ("running", "paused", "building")
         self.log("config", "pending settings: " + "; ".join(req.summary()))
         return req
 
@@ -168,6 +175,7 @@ class Session:
         req = RunRequest.from_dict(req.to_dict()).validate()
         with self.lock:
             self.request = req
+            self._preview_pending = self.status.state not in ("running", "paused", "building")
         return req
 
     def act(self, action: str, **kw) -> None:
@@ -231,6 +239,13 @@ class Session:
                 if self._shutdown.is_set():
                     break
                 ran = False
+                # Preview: when no run is active, show the pending scene (rebuilt once after a burst of edits).
+                # An active (running/paused) run is never changed; its settings apply at the next run/reset.
+                if self._preview_pending and self._actions.empty() and self.status.state in (
+                        "idle", "ready", "finished", "failed") and self.view_mode == "live":
+                    self._preview_pending = False
+                    if self.live is None or self.live.request.to_dict() != self.request.to_dict():
+                        self._build()
                 if self.live is not None and (self.status.state == "running" or self._step_budget > 0):
                     self._advance()
                     ran = True
@@ -285,10 +300,14 @@ class Session:
         if action == "reset":
             self._build()
         elif action == "run":
-            if self.live is None or self.live.done or self.status.state not in ("ready", "paused"):
+            stale = self.live is not None and self.live.request.to_dict() != self.request.to_dict()                 and self.status.state == "ready"   # settings changed after the last reset: rebuild
+            if self.live is None or self.live.done or stale or self.status.state not in ("ready", "paused"):
                 self._build()
             if self.live is not None:
                 self.view_mode = "live"
+                with self.lock:
+                    self.last_result = None   # the previous result stays visible until a new run starts
+                self._preview_pending = False
                 self._pace_reset()
                 self._set(state="running", message="running")
                 self.log("run", f"run {self.live.run_id} started")
@@ -356,8 +375,11 @@ class Session:
 
     def _build(self) -> None:
         if self.live is not None and not self.live.done:
-            self.live.stop("reset by the user")
-            self._finish_run(save=True)
+            if self.live.steps == 0:   # built but never started: nothing to record, discard silently
+                self.live.done = True
+            else:
+                self.live.stop("reset by the user")
+                self._finish_run(save=True)
         req = self.request
         if self.live is not None:  # the old run's renderer is not needed any more
             v = self._views.pop(id(self.live.engine.model), None)
@@ -375,8 +397,6 @@ class Session:
             return
         self.busy_since = None
         self.view_mode = "live"
-        with self.lock:
-            self.last_result = None
         self._set(state="ready", run_id=self.live.run_id, message="ready (press Run, or Step)",
                   phase=self.live.phase, steps=0, sim_time=float(self.live.engine.time),
                   active_controller=self._active_name())
