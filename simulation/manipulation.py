@@ -115,6 +115,8 @@ class PickPlaceEpisode:
                 if key == "cone":
                     value = {"pyramidal": mujoco.mjtCone.mjCONE_PYRAMIDAL, "elliptic": mujoco.mjtCone.mjCONE_ELLIPTIC}[value]
                 setattr(e.model.opt, key, value)
+        if "friction_scale" in physics:  # sensitivity check: sliding friction of every geom (plant only)
+            e.model.geom_friction[:, 0] *= float(physics["friction_scale"])
         cm = cfg.get("controller_model") or {}
         if not cm.get("contacts", True):
             e.controller_model = e.contact_free_model(cm.get("nominal_masses"))
