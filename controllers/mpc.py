@@ -101,6 +101,8 @@ class MPCUpdate:
     # What the accepted plan itself predicts, against the nominal (untightened) limits:
     predicted_velocity_ratio: float = 0.0   # max over knots and joints of |qd_pred| / v_max
     predicted_position_excess: float = 0.0  # max over knots of distance beyond a joint limit (rad), 0 if inside
+    prim_res: float = float("nan")          # OSQP primal / dual residual of the returned solution (v0.6)
+    dual_res: float = float("nan")
 
 
 def plan_violations(states: np.ndarray, v_max: np.ndarray, joint_limits: np.ndarray | None) -> tuple[float, float]:

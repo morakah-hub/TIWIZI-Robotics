@@ -295,6 +295,7 @@ class TorqueMPCController(Controller):
     def _update(self, q, qd, q_ref, qd_ref, t) -> None:
         start = time.perf_counter()
         status, iterations, solve_time, max_slack = "not run", 0, 0.0, 0.0
+        prim_res = dual_res = float("nan")
         v_ratio, q_excess = 0.0, 0.0
         N, nx, nu = self.N, self.nx, self.nu
         nX, nU = N * nx, N * nu
@@ -304,6 +305,7 @@ class TorqueMPCController(Controller):
                 raise FloatingPointError("non-finite measured state")
             tau_g = self.model.gravity_torque(q)
             tau_prev = self._applied if self._applied is not None else tau_g
+            self._tau_prev_at_update = tau_prev
             lin = self.model.linearize(q, qd, tau_prev)
             if not lin.plausible:
                 raise FloatingPointError("implausible linearization")
@@ -344,6 +346,7 @@ class TorqueMPCController(Controller):
             res = self._solver.solve(raise_error=False)
             solve_time = time.perf_counter() - t_solve
             status, iterations = res.info.status, int(res.info.iter)
+            prim_res, dual_res = float(res.info.prim_res), float(res.info.dual_res)
             z = res.x
             if res.info.status_val not in _ACCEPTED or z is None or not np.all(np.isfinite(z)):
                 raise RuntimeError(f"OSQP status: {status}")
@@ -367,7 +370,8 @@ class TorqueMPCController(Controller):
         self.stats.updates.append(MPCUpdate(
             time=t, status=status, iterations=iterations, solve_time=solve_time,
             update_time=time.perf_counter() - start, fallback=self._using_fallback, max_slack=max_slack,
-            predicted_velocity_ratio=v_ratio, predicted_position_excess=q_excess))
+            predicted_velocity_ratio=v_ratio, predicted_position_excess=q_excess,
+            prim_res=prim_res, dual_res=dual_res))
 
     def _shifted(self, z: np.ndarray) -> np.ndarray:
         N, nx, nu = self.N, self.nx, self.nu
