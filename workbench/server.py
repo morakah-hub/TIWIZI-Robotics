@@ -129,6 +129,11 @@ class _Handler(BaseHTTPRequestHandler):
                 return self._json(insp.telemetry(s.recording(), max_points=int(q.get("max", 1500))))
             if url.path == "/api/runs":
                 return self._json(list_runs(s.runs_dir))
+            if url.path == "/api/inspect" and q.get("kind") == "experiments":
+                from workbench.experiments import panel
+                return self._json({"sections": panel(s)})
+            if url.path == "/api/preflight":
+                return self._json({"checks": insp.preflight(s.request)})
             if url.path == "/api/inspect":
                 return self._json(insp.inspect(s.recording(), q.get("kind", "motion"), q.get("t"), q))
             if url.path == "/api/explain":

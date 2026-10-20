@@ -38,7 +38,9 @@ from workbench.api import RequestError, RunRequest, RunStatus
 from workbench.runs import RUNS_DIR, LiveRun, Recording, save_run
 
 DEFAULT_CAMERA = {"lookat": [0.42, 0.0, 0.55], "distance": 1.75, "azimuth": 145.0, "elevation": -24.0}
-QUALITY = {"low": (640, 400), "medium": (960, 600), "high": (1280, 800)}
+# (width, height, shadows and reflections). Shadows/reflections cost ~45 ms per offscreen frame on the
+# development laptop (vs ~10 ms without), so only "high" uses them. Display quality never changes physics.
+QUALITY = {"low": (640, 400, False), "medium": (960, 600, False), "high": (1280, 800, True)}
 
 
 def scene_engine(request: RunRequest) -> SimulationEngine:
@@ -60,8 +62,9 @@ def scene_engine(request: RunRequest) -> SimulationEngine:
 class _View:
     """Render helper bound to one model (lives on the worker thread)."""
 
-    def __init__(self, model: mujoco.MjModel, size: tuple[int, int]):
+    def __init__(self, model: mujoco.MjModel, size: tuple[int, int], effects: bool = False):
         w, h = size
+        self.effects = effects
         model.vis.global_.offwidth = max(model.vis.global_.offwidth, w)
         model.vis.global_.offheight = max(model.vis.global_.offheight, h)
         self.model = model
@@ -100,6 +103,8 @@ class _View:
     def render(self, data: mujoco.MjData, cam: mujoco.MjvCamera, extra=None) -> np.ndarray:
         self.renderer.update_scene(data, cam)
         scn = self.renderer.scene
+        scn.flags[mujoco.mjtRndFlag.mjRND_SHADOW] = self.effects
+        scn.flags[mujoco.mjtRndFlag.mjRND_REFLECTION] = self.effects
         for pts, rgba, width in self.polys:
             add_polyline(scn, pts, rgba, width)
         if extra is not None:
@@ -143,6 +148,8 @@ class Session:
         self._replay_engine: SimulationEngine | None = None
         self._dirty = True
         self._step_budget = 0
+        self.on_run_finished: list = []   # callbacks(session, RunResult), called on the worker thread
+        self.experiment: dict | None = None
         self._thread = threading.Thread(target=self._loop, name="workbench-sim", daemon=True)
         if autostart:
             self._thread.start()
@@ -217,7 +224,7 @@ class Session:
         self._dirty = True
 
     def _loop(self) -> None:
-        last_render = 0.0
+        last_render, render_cost = 0.0, 0.0
         try:
             while not self._shutdown.is_set():
                 self._drain()
@@ -231,8 +238,13 @@ class Session:
                     self._advance_replay()
                     ran = True
                 now = time.perf_counter()
-                if (self._dirty or ran) and now - last_render >= 1.0 / self.fps:
+                # Display rate: at most fps, and rendering may take at most ~1/3 of the worker's time while
+                # physics runs (at 'max' speed at most 5 frames/s), so the UI never slows the simulation much.
+                gap = max(1.0 / self.fps, 2.0 * render_cost if ran else 0.0,
+                          0.2 if ran and self.speed <= 0 and self.view_mode == "live" else 0.0)
+                if (self._dirty or ran) and now - last_render >= gap:
                     self._render()
+                    render_cost = time.perf_counter() - now
                     last_render = now
                     self._dirty = False
                 if not ran:
@@ -418,6 +430,8 @@ class Session:
                                                      if res.failure_reason else "") + f" (saved as {res.run_id})")
         self._set(state="finished" if res.outcome != "failure" else "failed", message=msg)
         self.log("result", msg)
+        for callback in list(self.on_run_finished):  # e.g. a guided experiment queues its next run
+            callback(self, res)
 
     def _load_replay(self, run_id: str | None) -> None:
         if run_id in (None, "", "live", "last"):
@@ -450,12 +464,12 @@ class Session:
     # ------------------------------------------------------------------ rendering (worker thread only)
 
     def _view(self, model) -> _View:
-        size = QUALITY[self.quality]
+        w, h, effects = QUALITY[self.quality]
         v = self._views.get(id(model))
-        if v is None or v.size != size:
+        if v is None or v.size != (w, h) or v.effects != effects:
             if v is not None:
                 v.close()
-            v = self._views[id(model)] = _View(model, size)
+            v = self._views[id(model)] = _View(model, (w, h), effects)
         return v
 
     def _cam(self) -> mujoco.MjvCamera:
@@ -498,7 +512,7 @@ class Session:
             label = (f"LIVE  t = {e.time:.3f} s  {self.status.state}  phase {live.phase}  {self._active_name()}"
                      f"{'  FORCE ' + format(np.linalg.norm(live.current_force), '.0f') + ' N' if live.current_force.any() else ''}")
         if rgb is None:
-            w, h = QUALITY[self.quality]
+            w, h, _ = QUALITY[self.quality]
             img = Image.new("RGB", (w, h), (22, 27, 34))
         else:
             img = Image.fromarray(rgb)

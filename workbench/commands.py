@@ -29,6 +29,7 @@ COMMANDS (case-insensitive; join several with ';'; units: m, kg, N, s, rad)
   seed <n>                      planning seed
   force <body> <N> dir <x> <y> <z> at <t> for <d>   e.g. 'force hand 20 dir 0 0 -1 at 3 for 0.5';  'force off'
   noise <q_std> <qd_std> [seed <n>]                 arm measurement noise (rad, rad/s);  'noise off'
+  check                         pre-flight: validation, IK search for the key poses, start collisions
   run | pause | resume | stop | reset
   step [n]                      n physics steps (2 ms each);  'step interval' = one controller interval
   speed <x> | speed max         real-time factor of the live run (physics timestep unchanged)
@@ -189,6 +190,10 @@ class CommandConsole:
                 args = args[:i]
             qs, vs = _nums(args, 2, "noise q_std qd_std")
             return self._set(noise={"position_std": qs, "velocity_std": vs, "seed": seed}), {}
+        if cmd == "check":
+            from workbench.inspect import preflight
+            checks = preflight(s.request)
+            return [("ok   " if c["ok"] else "FAIL ") + f"{c['check']}: {c['detail']}" for c in checks], {}
         if cmd in ("run", "start", "go"):
             s.act("run")
             return ["run requested: " + "; ".join(s.request.summary()[:2])], {}
