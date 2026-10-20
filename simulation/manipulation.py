@@ -544,12 +544,15 @@ class PickPlaceEpisode:
 
     # ------------------------------------------------------------------ run
 
-    def run(self) -> dict:
+    def run(self, on_step=None) -> dict:
+        """Run the episode; `on_step(episode)` is called after every physics step (e.g. to render)."""
         wall0 = time.perf_counter()
         failure = None
         try:
             for _ in self._program():
                 self._step()
+                if on_step is not None:
+                    on_step(self)
         except EpisodeFailure as exc:
             failure = exc
         if self.phase_log:

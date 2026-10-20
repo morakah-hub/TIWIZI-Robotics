@@ -44,7 +44,7 @@ def configured(cfg: dict, name: str, spec: dict) -> dict:
 def provenance(cfg_path: Path) -> dict:
     try:
         commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-        dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", "*.py", "configs", "environments"],
+        dirty = bool(subprocess.run(["git", "status", "--porcelain", "--untracked-files=no", "--", "*.py", "configs", "environments"],
                                     cwd=ROOT, capture_output=True, text=True).stdout.strip())
     except OSError:
         commit, dirty = "unknown", None

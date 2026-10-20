@@ -29,6 +29,13 @@ built-in interactive viewer shows the result.
   so the fingertip boxes are now checked against box obstacles with `mj_geomDistance`, after an
   audit of every robot/obstacle pair type (see [v0.5.2](#v052-collision-checker-correctness) and
   [`docs/research/v0.5.2-results.md`](docs/research/v0.5.2-results.md)).
+- **v0.6:** known-world *physical* pick-and-place: the Panda picks up a free box through
+  simulated contact and friction, carries it (around an obstacle) and places it within 10 mm,
+  driven by an event-based supervisor with measured success checks and negative controls; an
+  audit of the torque MPC's QP; and a payload study comparing CTC and torque MPC with and
+  without the disturbance observer at three unmodelled object masses (see
+  [v0.6](#v06-known-world-pick-and-place-and-payload-study) and
+  [`docs/research/v0.6-results.md`](docs/research/v0.6-results.md)).
 
 All motion is produced by MuJoCo physics: the controller sends commands to the
 Panda's actuators and `mj_step` integrates the dynamics. Joint positions are
@@ -124,6 +131,38 @@ mass errors (-25% to +25%), push directions and sensor noise for the torque cont
 .\.venv\Scripts\python.exe -m pytest tests -v                  # 189 tests, ~3 min
 .\.venv\Scripts\python.exe -m pytest tests\test_planning.py tests\test_planning_demo.py tests\test_planning_benchmark.py -v   # v0.5 planner tests (~1 min)
 ```
+
+## v0.6: known-world pick-and-place and payload study
+
+Report: [`docs/research/v0.6-results.md`](docs/research/v0.6-results.md) (progress log:
+`docs/research/v0.6-progress.md`).
+
+```powershell
+.\.venv\Scripts\python.exe pick_place.py                                          # 5 development cases, CTC + observer
+.\.venv\Scripts\python.exe pick_place.py --controller torque_mpc --case dev_obstacle_1   # around the obstacle, torque MPC
+.\.venv\Scripts\python.exe pick_place.py --case dev_free_1 --observer off --mass 1.15    # unmodelled steel block, no observer
+.\.venv\Scripts\python.exe pick_place.py --case dev_free_1 --fault weak_grip             # negative control: rejected at lift
+.\.venv\Scripts\python.exe pick_place_study.py                                    # payload study: 4 configs x 3 masses x 10 cases
+.\.venv\Scripts\python.exe pick_place_study.py --sensitivity                      # timestep / contact-parameter check
+.\.venv\Scripts\python.exe tools\audit_torque_mpc.py                              # torque-MPC QP audit
+.\.venv\Scripts\python.exe tools\render_pick_place_video.py                       # -> results\video\v0.6_pick_place.webp
+.\.venv\Scripts\python.exe -m pytest tests\test_pick_place.py tests\test_mpc_audit.py -v
+```
+
+- Known world: the object pose and obstacles come from the simulator; there is no perception. The box
+  moves only through simulated contact and friction (no weld, no pose writes). A rigid attachment exists
+  only in the planner's private collision model, to check the carried object's geometry.
+- Phases (approach, descend, close, lift, hold, transport, lower, release, retreat, verify) end on measured
+  conditions with timeouts and failure reasons; contacts are classified at every physics step.
+- The controllers' model has contacts disabled, so the payload is never visible to them (tested); only the
+  disturbance observer can estimate it, from measured joint motion.
+- Payload study: 4 configurations × 3 unmodelled masses (0.15 / 0.40 / 1.15 kg) × 10 frozen cases. Every
+  configuration completed 30/30 with 0 forbidden contacts. Without the observer the carrying error grows
+  with mass (CTC median 4.8 mm, MPC 2.8 mm at 1.15 kg) and the clearance falls to 14.8 mm (CTC). With it,
+  both stay within 0.34 mm and ≥ 20 mm. Torque MPC + observer tracks tightest; CTC + observer is
+  competitive at about half the wall time per episode.
+- Caveat: holding the 1.15 kg block depends on the contact solver (elliptic cone, impratio 10). With
+  MuJoCo's default pyramidal cone it slips out (0/6 in the sensitivity check).
 
 ## v0.5.2: collision-checker correctness
 
@@ -524,10 +563,14 @@ configs/benchmark_robustness.yaml  v0.4 mass-error / disturbance / noise sweep
 configs/planning_demo.yaml         v0.5 obstacle-avoidance demo (wall scene, torque MPC, planning on)
 configs/benchmark_planning.yaml    v0.5 planning benchmark scenarios
 configs/robustness_wall.yaml       v0.5.1 wall variants for the replanning experiment
+configs/pick_place.yaml            v0.6 pick-and-place: gripper, contact solver, phases, criteria, development cases
+configs/pick_place_study.yaml      v0.6 payload study (frozen evaluation cases, masses, configurations)
 benchmark.py             CLI: headless controller comparison
 planning_benchmark.py    CLI: motion-planning benchmark (planning statistics + execution)
 robustness_experiment.py CLI: replanning under changed (known) wall geometry (v0.5.1)
-environments/*.xml       scenes (table, empty, obstacles, planning_demo, planning_narrow) with a robot_mount site and target marker
+pick_place.py            CLI: known-world pick-and-place episodes, negative controls (v0.6)
+pick_place_study.py      CLI: payload study and sensitivity check, resumable JSONL output (v0.6)
+environments/*.xml       scenes (table, empty, obstacles, planning_demo, planning_narrow, pick_place, pick_place_obstacle) with a robot_mount site and target marker
 planning/                v0.5 motion planning: collision checker, RRT-Connect, shortcut, IK candidates, planner facade, viewer markers
 robots/panda.py          Panda description and model loading; position-servo or torque-motor variant
 robots/models/franka_emika_panda/   official MuJoCo Menagerie model (unmodified, see SOURCE.txt)
@@ -549,12 +592,14 @@ tasks/reach.py           Cartesian (x, y, z) target reaching via IK (optionally 
 tasks/planned_joint.py   joint-waypoint task whose moves follow planned paths (v0.5)
 simulation/planning_benchmark.py  planning benchmark scenarios, metrics, CSV/JSON/plots
 simulation/robustness.py wall-variant episodes: old-plan re-check, replanning, execution (v0.5.1)
-tests/                   test_simulation (v0.1), test_mpc (v0.2), test_torque, test_reach, test_benchmark_v03, test_trajectory, test_v04, test_planning* (v0.5), test_robustness (v0.5.1), test_clearance (v0.5.2)
-tools/                   MPC audit, diagnostics, profiling, timing, sweep and plotting scripts (plot_v05.py: v0.5 figures; render_demo_video.py: demo video; audit_clearance.py, profile_collision.py: v0.5.2)
-docs/research/           v0.3, v0.4, v0.5, v0.5.2 reports, v0.5.1 brief, worklogs, benchmark CSVs and figures
+simulation/manipulation.py  pick-and-place supervisor, contact monitor, verifier (v0.6)
+tasks/pick_place.py      planned-path and straight Cartesian-line references for manipulation (v0.6)
+tests/                   test_simulation (v0.1), test_mpc (v0.2), test_torque, test_reach, test_benchmark_v03, test_trajectory, test_v04, test_planning* (v0.5), test_robustness (v0.5.1), test_clearance (v0.5.2), test_mpc_audit, test_pick_place (v0.6)
+tools/                   MPC audit, diagnostics, profiling, timing, sweep and plotting scripts (plot_v05.py: v0.5 figures; render_demo_video.py: demo video; audit_clearance.py, profile_collision.py: v0.5.2; audit_torque_mpc.py, render_pick_place_video.py: v0.6)
+docs/research/           v0.3, v0.4, v0.5, v0.5.2, v0.6 reports, v0.5.1 brief, worklogs, benchmark CSVs and figures
 ```
 
-`tasks/pick_place.py` is a placeholder for a later version.
+`tasks/pick_place.py` (empty until v0.5.2) now holds the v0.6 manipulation references.
 
 ## Model source and license
 
