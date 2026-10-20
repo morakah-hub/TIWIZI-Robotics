@@ -11,7 +11,14 @@ Two arm actuation variants are built from it in code (MjSpec):
   (87 Nm joints 1-4, 12 Nm joints 5-7). Geometry, inertia, armature, joint
   damping and joint limits are unchanged.
 
-Actuator 8 drives the gripper in both variants (0 = closed, 255 = open).
+Actuator 8 drives the gripper in both variants (0 = closed, 255 = open). It is a
+position servo on the "split" tendon L = (f1 + f2) / 2 (finger joints f1, f2, each
+0..0.04 m): force = kp (0.04 ctrl / 255 - L) - kv dL/dt, clipped to +-100 N, and each
+finger receives half of it. The Menagerie gains (kp = 100 N/m, kv = 10 N s/m) squeeze a
+50 mm box with only 2.5 N (1.25 N per finger), enough to hold ~0.25 kg with friction 1.
+`gripper_stiffness` (v0.6, opt-in) raises kp (kv = `gripper_damping`) so the closed
+command squeezes like the real Franka Hand (continuous grasp force 70 N); ctrl range,
+force range, tendon and fingers are unchanged.
 """
 
 from dataclasses import dataclass
@@ -63,6 +70,8 @@ class Panda:
     acceleration_limits: tuple[float, ...] = tuple(ACCELERATION_LIMITS)
     jerk_limits: tuple[float, ...] = tuple(JERK_LIMITS)
     actuation: str = "position"
+    gripper_stiffness: float | None = None  # N/m on the split tendon; None = Menagerie (100 N/m)
+    gripper_damping: float | None = None    # N s/m; None = Menagerie (10 N s/m)
 
     def __post_init__(self):
         if self.actuation not in ACTUATIONS:
@@ -86,7 +95,20 @@ class Panda:
         )
         if self.actuation == "torque":
             self._make_torque_actuators(spec)
+        if self.gripper_stiffness is not None or self.gripper_damping is not None:
+            self._set_gripper_gains(spec)
         return spec
+
+    def _set_gripper_gains(self, spec: mujoco.MjSpec) -> None:
+        """Stiffer gripper servo (same ctrl and force range): ctrl 0..255 maps to L = 0..0.04 m."""
+        act = spec.actuator(self.gripper_actuator)
+        kp = 100.0 if self.gripper_stiffness is None else float(self.gripper_stiffness)
+        kv = 10.0 if self.gripper_damping is None else float(self.gripper_damping)
+        gain = np.array(act.gainprm, dtype=float)
+        bias = np.array(act.biasprm, dtype=float)
+        gain[0] = kp * 0.04 / 255.0
+        bias[:3] = [0.0, -kp, -kv]
+        act.gainprm, act.biasprm = gain, bias
 
     def _make_torque_actuators(self, spec: mujoco.MjSpec) -> None:
         """Turn the arm position servos into torque motors with the same force limits."""

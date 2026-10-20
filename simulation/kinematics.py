@@ -10,6 +10,17 @@ the joint limits minus a margin after every step (joint-limit aware), and the
 null-space term pulls the redundant 4 DOF towards a rest posture, away from the
 limits. The end-effector orientation is left free.
 
+Pose IK (v0.6, `solve_pose_ik`) adds the orientation: the 6-D error, in the world frame, is
+
+    e = [ p_target - p ;  w * log(R_target R^T) ]
+
+where log(.) is the rotation vector (axis * angle, |angle| <= pi) of the rotation that takes
+the current orientation R to the target, expressed in world coordinates, and w (m/rad) weights
+rotation against position. Its Jacobian is [J_p ; w J_r] with J_r MuJoCo's rotational site
+Jacobian, which is also in world coordinates (d(rotation vector) = J_r dq to first order),
+so the DLS step is the same formula with a 6 x 7 Jacobian and leaves 1 DOF to the null space.
+`solve_ik` (position only) is unchanged.
+
 A target is accepted only if IK converges (error < tol) and the robot is
 collision-free at the solution and along the straight joint-space path from
 the previous configuration (checked at sampled points). This is collision
@@ -38,6 +49,18 @@ def rotation_angle(R_a: np.ndarray, R_b: np.ndarray) -> float:
     return float(2.0 * np.arctan2(np.linalg.norm(quat[1:]), abs(quat[0])))
 
 
+def rotation_error(R_target: np.ndarray, R: np.ndarray) -> np.ndarray:
+    """World-frame rotation vector of R_target R^T (rotate R onto R_target), |angle| <= pi."""
+    rel = np.asarray(R_target, float).reshape(3, 3) @ np.asarray(R, float).reshape(3, 3).T
+    quat = np.zeros(4)
+    mujoco.mju_mat2Quat(quat, rel.ravel())
+    if quat[0] < 0:  # shortest rotation
+        quat = -quat
+    vec = np.zeros(3)
+    mujoco.mju_quat2Vel(vec, quat, 1.0)
+    return vec
+
+
 @dataclass
 class IKResult:
     q: np.ndarray
@@ -45,6 +68,7 @@ class IKResult:
     error: float           # final end-effector position error (m)
     iterations: int
     reason: str = ""
+    rotation_error: float = 0.0  # final orientation error (rad), pose IK only
 
 
 class ArmKinematics:
@@ -94,6 +118,46 @@ class ArmKinematics:
         mujoco.mj_comPos(self.model, self.scratch)
         mujoco.mj_jacSite(self.model, self.scratch, self._jacp, None, self.site_id)
         return self._jacp[:, self.dof_adr].copy()
+
+    def jacobian6(self, q: np.ndarray) -> np.ndarray:
+        """6 x 7 site Jacobian [positional; rotational], both in world coordinates."""
+        self._set(q)
+        mujoco.mj_kinematics(self.model, self.scratch)
+        mujoco.mj_comPos(self.model, self.scratch)
+        jacr = np.zeros((3, self.model.nv))
+        mujoco.mj_jacSite(self.model, self.scratch, self._jacp, jacr, self.site_id)
+        return np.vstack([self._jacp[:, self.dof_adr], jacr[:, self.dof_adr]])
+
+    def solve_pose_ik(self, position: np.ndarray, rotation: np.ndarray, seed: np.ndarray, tol: float = 1e-4,
+                      rot_tol: float = 1e-3, max_iter: int = 300, rest: np.ndarray | None = None,
+                      rot_weight: float = 0.2) -> IKResult:
+        """DLS IK for a full pose (position (3,), rotation matrix (3, 3), world frame).
+        Converged when the position error < tol (m) and the orientation error < rot_tol (rad)."""
+        target = np.asarray(position, dtype=float)
+        R_t = np.asarray(rotation, dtype=float).reshape(3, 3)
+        q_rest = self.q_rest if rest is None else np.asarray(rest, dtype=float)
+        q = np.clip(np.asarray(seed, dtype=float), self.q_min, self.q_max)
+        lam2 = self.damping**2
+        W = np.r_[np.ones(3), np.full(3, rot_weight)]
+        err, rerr = np.inf, np.inf
+        for it in range(1, max_iter + 1):
+            p, R = self.fk_pose(q)
+            ep, er = target - p, rotation_error(R_t, R)
+            err, rerr = float(np.linalg.norm(ep)), float(np.linalg.norm(er))
+            if err < tol and rerr < rot_tol:
+                return IKResult(q, True, err, it, rotation_error=rerr)
+            J = W[:, None] * self.jacobian6(q)
+            e = W * np.r_[ep, er]
+            JJt = J @ J.T
+            dq = J.T @ np.linalg.solve(JJt + lam2 * np.eye(6), e)
+            J_pinv = J.T @ np.linalg.inv(JJt + 1e-9 * np.eye(6))
+            dq += self.null_gain * (np.eye(len(q)) - J_pinv @ J) @ (q_rest - q)
+            step = np.abs(dq).max()
+            if step > self.max_step:
+                dq *= self.max_step / step
+            q = np.clip(q + dq, self.q_min, self.q_max)
+        return IKResult(q, False, err, max_iter, f"pose IK did not converge (closest {1e3 * err:.1f} mm, "
+                                                 f"{np.degrees(rerr):.2f} deg)", rotation_error=rerr)
 
     def contacts(self, q: np.ndarray) -> list[tuple[str, str]]:
         """Contacts involving the robot at configuration q (environment and self-collision)."""

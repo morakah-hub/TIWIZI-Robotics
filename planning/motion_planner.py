@@ -126,10 +126,12 @@ class MotionPlanner:
         stats["total_time_s"] = time.perf_counter() - t0
         return MotionPlan(True, res.status.value, "", path[-1].copy(), 0.0, path, res.path, stats)
 
-    def plan_to_position(self, target: np.ndarray, q_from: np.ndarray, seed: int | None = None) -> MotionPlan:
+    def plan_to_position(self, target: np.ndarray, q_from: np.ndarray, seed: int | None = None,
+                         rotation: np.ndarray | None = None) -> MotionPlan:
         """Reach an end-effector position: try collision-free IK postures in order of
         joint distance from q_from until one is connected by a valid path. The time
-        budget rrt.max_time covers IK, all RRT attempts and shortcutting."""
+        budget rrt.max_time covers IK, all RRT attempts and shortcutting. With `rotation`
+        (3 x 3, world frame; v0.6) the goal is the full end-effector pose."""
         if self.kin is None:
             raise ValueError("plan_to_position needs ArmKinematics")
         s = self.settings
@@ -146,7 +148,8 @@ class MotionPlanner:
         if not rep.valid:
             return done(MotionPlan(False, PlanStatus.INVALID_START.value, f"start configuration invalid: {rep.reason}"))
         ik = ik_candidates(self.kin, self.checker, target, q_from, s.ik_random_seeds, s.ik_tolerance, seed,
-                           self.rrt.weights, max_candidates=s.ik_max_candidates, local_seeds=s.ik_local_seeds)
+                           self.rrt.weights, max_candidates=s.ik_max_candidates, local_seeds=s.ik_local_seeds,
+                           rotation=rotation)
         stats.update(ik_time_s=time.perf_counter() - t0, ik_seeds=ik.seeds_tried, ik_converged=ik.converged,
                      ik_valid=len(ik.candidates), ik_best_error_m=ik.best_error)
         if not ik.reachable:

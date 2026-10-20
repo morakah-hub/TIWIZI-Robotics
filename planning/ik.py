@@ -16,6 +16,9 @@ collision checker accepts it (joint limits with margin, no contact, clearance).
 Small IK error alone never qualifies a configuration. Candidates closer to the
 starting configuration (weighted joint distance) come first; near-duplicates
 (within `dedupe` rad in every joint) are merged.
+
+With `rotation` (v0.6) the IK fixes the full pose (ArmKinematics.solve_pose_ik): a 1-D
+family of solutions remains (the elbow's self-motion), so seeds still matter.
 """
 
 from dataclasses import dataclass, field
@@ -53,6 +56,8 @@ def ik_candidates(
     max_candidates: int | None = None,
     local_seeds: int = 0,
     local_sigma: float = 0.5,
+    rotation: np.ndarray | None = None,
+    rot_tol: float = 1e-3,
 ) -> IKCandidates:
     target = np.asarray(target, float)
     q_from = np.asarray(q_from, float)
@@ -68,7 +73,10 @@ def ik_candidates(
 
     solutions, best = [], np.inf
     for s, rest in seeds:
-        res = kin.solve_ik(target, s, tol, rest=rest)
+        if rotation is None:
+            res = kin.solve_ik(target, s, tol, rest=rest)
+        else:
+            res = kin.solve_pose_ik(target, rotation, s, tol, rot_tol, rest=rest)
         best = min(best, res.error)
         if res.success and not any(np.all(np.abs(res.q - q) < dedupe) for q, _ in solutions):
             solutions.append((res.q.copy(), res.error))

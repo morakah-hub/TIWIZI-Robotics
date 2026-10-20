@@ -56,6 +56,23 @@ pairs have margin 0, so for them the check is discrete only: a brief
 self-intersection between two samples could be missed (it would have to be
 shallower than the motion between samples).
 
+Manipulation (v0.6), all on the private copy and all opt-in (defaults give the v0.5.2 checker):
+
+* `set_fixed_qpos(qpos)` replaces the non-arm joint positions used for every check (finger
+  opening, the free object's known pose).
+* `allow(geoms_a, geoms_b, min_distance)` relaxes the rule for one set of pairs: a robot
+  contact between a geom of `geoms_a` and one of `geoms_b` is ignored when its distance is
+  >= min_distance (-inf: any contact allowed, e.g. intended finger-object contact while
+  grasping; 0: touching allowed, penetration not). Every other pair keeps the clearance.
+  `clear_allowed()` restores the default.
+* `attach(body, parent)` rigidly attaches a free body (the grasped object) to a robot body at
+  their current relative pose: at every checked configuration its pose follows the parent,
+  its geoms count as robot geoms (so object-environment pairs need the clearance, box-box
+  pairs among them go through mj_geomDistance), and the lever arms grow by its extent so the
+  edge-sampling bound covers it. `detach()` undoes this. This is a rigid-attachment
+  approximation used only here, for predicting the carried object's geometry; the plant
+  holds the object through simulated contact and friction.
+
 Nothing here reads or writes the live MjData except one read of the non-arm
 joint positions (fingers) at construction.
 """
@@ -116,11 +133,20 @@ class CollisionChecker:
         # finger-wall pair 8.5 mm apart under a 20 mm margin. Without it every pair that passes
         # the (margin-aware) broadphase reaches the narrowphase. See docs/research/v0.5-results.md.
         m.opt.disableflags |= mujoco.mjtDisableBit.mjDSBL_MIDPHASE
-        self.lever_arms = self._lever_arms(np.asarray(dof_adr))
+        self.dof_adr = np.asarray(dof_adr)
+        self.lever_arms = self._lever_arms(self.dof_adr)
+        self._base_lever_arms = self.lever_arms.copy()
         self.config_checks = 0  # configurations evaluated by MuJoCo (all calls)
         self.exact_queries = 0  # mj_geomDistance calls for box-box pairs (all calls)
+        self._pair_min = np.full((m.ngeom, m.ngeom), np.nan)  # allowed pairs: ignored if dist >= value
+        self._attached = None  # (body, parent, qpos adr, relative pos, relative quat)
+        self._base_robot_geom = self._is_robot_geom.copy()
 
         self.exact_box_box = bool(exact_box_box)
+        self._setup_exact_pairs()
+
+    def _setup_exact_pairs(self) -> None:
+        m = self.model
         pairs = self._box_box_pairs() if self.exact_box_box else []
         rob, envb = sorted({a for a, _ in pairs}), sorted({b for _, b in pairs})
         self._ex_rob, self._ex_env = np.array(rob, dtype=int), np.array(envb, dtype=int)
@@ -163,35 +189,103 @@ class CollisionChecker:
 
     # ------------------------------------------------------------------ geometry bound
 
+    def _chain_bound(self, dof: int, body: int) -> float | None:
+        """Upper bound on the distance from joint `dof`'s anchor to `body`'s origin, valid for every
+        posture (None if the joint does not move the body)."""
+        m = self.model
+        jnt = m.dof_jntid[dof]
+        jbody = m.jnt_bodyid[jnt]
+        chain, b = 0.0, body
+        while b > 0:  # walk up to the joint's body, summing link offsets
+            if b == jbody:
+                return float(np.linalg.norm(m.jnt_pos[jnt]) + chain)
+            chain += np.linalg.norm(m.body_pos[b])
+            for k in range(m.body_jntnum[b]):  # slide joints shift the body further
+                jk = m.body_jntadr[b] + k
+                if m.jnt_type[jk] == mujoco.mjtJoint.mjJNT_SLIDE:
+                    chain += np.abs(m.jnt_range[jk]).max()
+                else:
+                    chain += 2.0 * np.linalg.norm(m.jnt_pos[jk])  # hinge off the body origin
+            b = m.body_parentid[b]
+        return None
+
     def _lever_arms(self, dof_adr: np.ndarray) -> np.ndarray:
         """R_j: upper bound on the distance from joint j's anchor to any robot collision geom it moves."""
         m = self.model
         geoms = [g for g in range(m.ngeom) if self._is_robot_geom[g] and (m.geom_contype[g] or m.geom_conaffinity[g])]
         out = np.zeros(len(dof_adr))
         for j, dof in enumerate(dof_adr):
-            jnt = m.dof_jntid[dof]
-            jbody = m.jnt_bodyid[jnt]
-            anchor = np.linalg.norm(m.jnt_pos[jnt])
             best = 0.0
             for g in geoms:
-                b = m.geom_bodyid[g]
-                chain, ok = 0.0, False
-                while b > 0:  # walk up to the joint's body, summing link offsets
-                    if b == jbody:
-                        ok = True
-                        break
-                    chain += np.linalg.norm(m.body_pos[b])
-                    for k in range(m.body_jntnum[b]):  # slide joints shift the body further
-                        jk = m.body_jntadr[b] + k
-                        if m.jnt_type[jk] == mujoco.mjtJoint.mjJNT_SLIDE:
-                            chain += np.abs(m.jnt_range[jk]).max()
-                        else:
-                            chain += 2.0 * np.linalg.norm(m.jnt_pos[jk])  # hinge off the body origin
-                    b = m.body_parentid[b]
-                if ok:
-                    best = max(best, anchor + chain + np.linalg.norm(m.geom_pos[g]) + m.geom_rbound[g])
+                chain = self._chain_bound(dof, m.geom_bodyid[g])
+                if chain is not None:
+                    best = max(best, chain + np.linalg.norm(m.geom_pos[g]) + m.geom_rbound[g])
             out[j] = best
         return out
+
+    # ------------------------------------------------------------------ manipulation (v0.6)
+
+    def set_fixed_qpos(self, qpos: np.ndarray) -> None:
+        """Non-arm joint positions used at every check (fingers, free objects); arm entries are ignored."""
+        self.base_qpos = np.array(qpos, dtype=float)
+
+    def allow(self, geoms_a, geoms_b, min_distance: float = -np.inf) -> None:
+        """Ignore contacts between geoms_a and geoms_b (either order) at distance >= min_distance."""
+        for a in np.atleast_1d(geoms_a):
+            for b in np.atleast_1d(geoms_b):
+                self._pair_min[a, b] = self._pair_min[b, a] = min_distance
+
+    def clear_allowed(self) -> None:
+        self._pair_min[:] = np.nan
+
+    def body_geoms(self, *bodies: str) -> np.ndarray:
+        """Collidable geom ids of the named bodies."""
+        m = self.model
+        ids = {m.body(b).id for b in bodies}
+        return np.array([g for g in range(m.ngeom) if m.geom_bodyid[g] in ids
+                         and (m.geom_contype[g] or m.geom_conaffinity[g])], dtype=int)
+
+    def attach(self, body: str, parent: str) -> None:
+        """Rigidly attach free body `body` to robot body `parent` at their relative pose in base_qpos."""
+        m, d = self.model, self.data
+        b, p = m.body(body).id, m.body(parent).id
+        jnt = m.body_jntadr[b]
+        if m.body_jntnum[b] != 1 or m.jnt_type[jnt] != mujoco.mjtJoint.mjJNT_FREE:
+            raise ValueError(f"attach: body '{body}' must have exactly one free joint")
+        if p not in self.robot_bodies:
+            raise ValueError(f"attach: parent '{parent}' is not a robot body")
+        d.qpos[:] = self.base_qpos
+        mujoco.mj_kinematics(m, d)
+        rel_pos = d.xmat[p].reshape(3, 3).T @ (d.xpos[b] - d.xpos[p])
+        neg, rel_quat = np.zeros(4), np.zeros(4)
+        mujoco.mju_negQuat(neg, d.xquat[p])
+        mujoco.mju_mulQuat(rel_quat, neg, d.xquat[b])
+        self._attached = (b, p, int(m.jnt_qposadr[jnt]), rel_pos, rel_quat)
+        geoms = self.body_geoms(body)
+        self._is_robot_geom = self._base_robot_geom.copy()
+        self._is_robot_geom[geoms] = True
+        extent = max(np.linalg.norm(rel_pos) + np.linalg.norm(m.geom_pos[g]) + m.geom_rbound[g] for g in geoms)
+        self.lever_arms = self._base_lever_arms.copy()
+        for j, dof in enumerate(self.dof_adr):
+            chain = self._chain_bound(dof, p)
+            if chain is not None:
+                self.lever_arms[j] = max(self.lever_arms[j], chain + extent)
+        self._setup_exact_pairs()
+
+    def detach(self) -> None:
+        self._attached = None
+        self._is_robot_geom = self._base_robot_geom.copy()
+        self.lever_arms = self._base_lever_arms.copy()
+        self._setup_exact_pairs()
+
+    def _place_attached(self) -> None:
+        _, p, adr, rel_pos, rel_quat = self._attached
+        d = self.data
+        quat = np.zeros(4)
+        mujoco.mju_mulQuat(quat, d.xquat[p], rel_quat)
+        d.qpos[adr:adr + 3] = d.xpos[p] + d.xmat[p].reshape(3, 3) @ rel_pos
+        d.qpos[adr + 3:adr + 7] = quat
+        mujoco.mj_kinematics(self.model, d)
 
     def motion_bound(self, q0: np.ndarray, q1: np.ndarray) -> float:
         """Upper bound (m) on the distance any robot collision point travels along q0 -> q1."""
@@ -214,6 +308,8 @@ class CollisionChecker:
         d.qpos[:] = self.base_qpos
         d.qpos[self.qpos_adr] = q
         mujoco.mj_kinematics(self.model, d)
+        if self._attached is not None:
+            self._place_attached()
         mujoco.mj_collision(self.model, d)
         self.config_checks += 1
 
@@ -243,14 +339,14 @@ class CollisionChecker:
             a, b = int(self._ex_rob[k // n_env]), int(self._ex_env[k % n_env])
             self.exact_queries += 1
             dist = mujoco.mj_geomDistance(m, d, a, b, cap, None)
-            if dist < cap:
+            if dist < cap and not dist >= self._pair_min[a, b]:  # allowed pairs (v0.6)
                 yield a, b, float(dist)
 
     def _contact_arrays(self):
         """geom1, geom2, dist of MuJoCo's contacts, without the pairs handled by _exact_distances."""
         con = self.data.contact
         g1, g2, dist = con.geom1, con.geom2, con.dist
-        keep = ~self._ex_skip[g1, g2]
+        keep = ~self._ex_skip[g1, g2] & ~(dist >= self._pair_min[g1, g2])  # allowed pairs (v0.6)
         return g1[keep], g2[keep], dist[keep]
 
     def _robot_contacts(self):

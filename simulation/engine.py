@@ -31,10 +31,12 @@ def apply_overrides(env: mujoco.MjSpec, overrides: dict | None) -> None:
     """Change environment geometry in the spec (the XML file is untouched).
 
     `overrides` = {"bodies": {name: {"pos": [x, y, z]}}, "geoms": {name: {"size": [...], "pos": [...]}}}.
+    Geoms also accept "mass" (kg, inertia follows from the shape) and "friction" ([slide, spin, roll])
+    (v0.6: the manipulated object's mass and friction per episode).
     Used for episodes whose obstacle geometry differs from the file (v0.5.1); the
     planner's collision checker copies the compiled model, so it sees the same geometry.
     """
-    for kind, lookup, fields in (("bodies", env.body, ("pos",)), ("geoms", env.geom, ("pos", "size"))):
+    for kind, lookup, fields in (("bodies", env.body, ("pos",)), ("geoms", env.geom, ("pos", "size", "mass", "friction"))):
         for name, values in ((overrides or {}).get(kind) or {}).items():
             element = lookup(name)
             if element is None:
@@ -181,6 +183,29 @@ class SimulationEngine:
         ids = self._robot_body_ids()
         m.body_mass[ids] *= mass_scale
         m.body_inertia[ids] *= mass_scale
+        return m
+
+    def contact_free_model(self, nominal_masses: dict[str, float] | None = None) -> mujoco.MjModel:
+        """Controller model for manipulation (v0.6): a copy of the current controller model with
+        contacts disabled and the named free bodies at fixed nominal masses.
+
+        Model-based controllers copy the live state (all qpos/qvel, including a grasped object's
+        pose) into their private data. With contacts enabled there, mj_inverse / mj_forward would
+        compute the finger-object and object-table contact forces from that state, and through the
+        penetration they depend on the object's true mass: the controller would "see" the payload.
+        Without contacts the object is a separate free body that cannot exert force on the arm, so
+        the arm's inverse dynamics, gravity torque and prediction are those of the bare arm, the
+        same for every payload. The payload is then an unmodelled disturbance (estimated, if at all,
+        only by the disturbance observer from measured joint motion)."""
+        import copy
+
+        m = copy.deepcopy(self.controller_model)
+        m.opt.disableflags |= mujoco.mjtDisableBit.mjDSBL_CONTACT
+        for body, mass in (nominal_masses or {}).items():
+            b = m.body(body).id
+            scale = float(mass) / m.body_mass[b]
+            m.body_mass[b] = float(mass)
+            m.body_inertia[b] *= scale
         return m
 
     def forward_kinematics(self, arm_qpos: np.ndarray) -> np.ndarray:
