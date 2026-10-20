@@ -5,7 +5,8 @@ r"""v0.6 payload study: 4 controller configurations x 3 object masses x 10 froze
     .\.venv\Scripts\python.exe pick_place_study.py --configs ctc_obs --masses 1.15 --cases eval_00
 
 Episodes run sequentially (one process, bounded memory); each finished episode is appended to
-episodes.jsonl at once, and a rerun skips episodes already recorded there (resumable). Every
+episodes.jsonl at once, and a rerun skips episodes already recorded there (resumable; since v0.7 a resume
+is refused when the code commit, config or library versions differ from the recorded ones). Every
 attempt is counted. summary*.csv / summary*.json are rebuilt from episodes.jsonl at the end.
 """
 
@@ -145,6 +146,8 @@ def main() -> None:
     ap.add_argument("--configs", nargs="*")
     ap.add_argument("--masses", nargs="*", type=float)
     ap.add_argument("--cases", nargs="*")
+    ap.add_argument("--allow-mixed", action="store_true",
+                    help="resume even if the recorded episodes came from a different code/config version")
     args = ap.parse_args()
 
     cfg_path = Path(args.config).resolve()
@@ -155,7 +158,17 @@ def main() -> None:
     jsonl = out / "episodes.jsonl"
     done = load_done(jsonl)
     meta = provenance(cfg_path)
-    (out / "provenance.json").write_text(json.dumps(meta, indent=1))
+    prov_file = out / "provenance.json"
+    if done and prov_file.is_file() and not args.allow_mixed:
+        old = json.loads(prov_file.read_text())
+        changed = [k for k in ("git_commit", "config_sha256", "mujoco", "numpy", "scipy", "osqp")
+                   if old.get(k) != meta.get(k)]
+        if changed or meta.get("git_dirty_code"):
+            sys.exit(f"refusing to resume {jsonl}: {len(done)} recorded episodes came from a different code/config "
+                     f"version ({', '.join(changed) or 'uncommitted code changes now'}). Use a new --output folder, or "
+                     f"--allow-mixed to append anyway (v0.7 guard against silently mixed studies).")
+    if not done or not prov_file.is_file():
+        prov_file.write_text(json.dumps(meta, indent=1))
     cases = {c["name"]: c for c in cfg["cases"]}
 
     jobs = []

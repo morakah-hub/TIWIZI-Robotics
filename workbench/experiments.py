@@ -138,12 +138,12 @@ def _on_finished(session, result) -> None:
     if exp["index"] < len(exp["runs"]) and result.outcome != "stopped":
         _queue(session, exp)
         return
-    exp["state"] = "stopped" if result.outcome == "stopped" else "done"
     exp["finished"] = time.strftime("%Y-%m-%d %H:%M:%S")
     try:
         exp["analysis"] = analyse(exp, session.runs_dir)
     except Exception as e:  # noqa: BLE001 - keep the record even if the analysis fails
         exp["analysis"] = {"error": repr(e)}
+    exp["state"] = "stopped" if result.outcome == "stopped" else "done"   # last: readers wait for this
     session.act("speed", value=exp["prev_speed"])
     EXP_DIR.mkdir(parents=True, exist_ok=True)
     (EXP_DIR / f"{exp['id']}.json").write_text(json.dumps(exp, indent=1, default=str))
@@ -160,7 +160,7 @@ def run_metrics(rec: Recording) -> dict:
     m = res.get("metrics", {})
     ee = 1e3 * np.linalg.norm(d["ee"] - d["ee_ref"], axis=1)
     phase = d["phase"]
-    carry = np.isin(phase, ["hold", "transport", "lower"])
+    carry = np.isin(phase, ["hold", "transport", "lower"]) if rec.meta["kind"] == "pick_place" else np.zeros(len(phase), bool)
     out = {"outcome": res.get("outcome"), "failure_stage": res.get("failure_stage"),
            "failure_reason": res.get("failure_reason"),
            "max EE error while carrying (mm)": float(ee[carry].max()) if carry.any() else None,
@@ -174,11 +174,14 @@ def run_metrics(rec: Recording) -> dict:
         out["max EE error during push + 0.3 s (mm)"] = float(ee[win].max())
         late = (rec.t >= t1 - 0.3) & (rec.t <= t1)
         out["mean EE error in the last 0.3 s of the push (mm)"] = float(ee[late].mean())
-        quiet = rec.t < t0
-        tau = d["tau"]
-        if quiet.sum() > 10:
-            dt = np.diff(tau[quiet], axis=0)
-            out["torque jitter before the push (RMS of 10 ms change, Nm)"] = float(np.sqrt(np.mean(dt ** 2)))
+    tau = d["tau"]
+    if len(tau) > 20:
+        # High-frequency torque content: applied torque minus its centred 50 ms moving average (5 samples of 10 ms),
+        # RMS over joints and the whole run. Smooth planned-motion torques largely cancel; noise-driven jitter stays.
+        k = np.ones(5) / 5
+        smooth = np.column_stack([np.convolve(tau[:, j], k, mode="same") for j in range(tau.shape[1])])
+        hf = (tau - smooth)[3:-3]
+        out["high-frequency torque (RMS of tau - 50 ms moving average, Nm)"] = float(np.sqrt(np.mean(hf ** 2)))
     out["max EE error, whole run (mm)"] = float(ee.max())
     out["wall time (s)"] = res.get("wall_time_s")
     mpc = m.get("mpc") or {}
@@ -207,7 +210,7 @@ def analyse(exp: dict, runs_dir: Path = RUNS_DIR) -> dict:
         vals = [row["metrics"].get(k) for row in rows]
         if all(isinstance(v, (int, float)) for v in vals) and len(vals) >= 2:
             a, b = vals[0], vals[-1]
-            change = f" ({b / a:.2g}x)" if a not in (0, None) and abs(a) > 1e-12 else ""
+            change = f" ({b / a:.2g}x)" if len(vals) == 2 and a not in (0, None) and abs(a) > 1e-12 else ""
             lines.append(f"{k}: " + " vs ".join(f"{row['label']} {v:.3g}" for row, v in zip(rows, vals)) + change)
     lines.append("One run per condition at one object pose and seed: an observation about these runs, not a general claim.")
     return {"rows": rows, "lines": lines}

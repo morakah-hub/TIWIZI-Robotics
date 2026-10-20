@@ -1,7 +1,7 @@
 // Robotics Lab Workbench UI (v0.7). Talks only to the local JSON API; all simulation happens in Python.
 "use strict";
 const $ = id => document.getElementById(id);
-const S = { caps: null, status: null, req: null, tele: null, teleKey: "", tab: "result", joint: 0, selT: null,
+const S = { caps: null, status: null, req: null, tele: null, teleKey: "", tab: "result", joint: 1, selT: null,
             msgSince: 0, frameId: -1, scrubbing: false, lastState: "", inspectKey: "" };
 
 async function api(path, body) {
@@ -155,8 +155,9 @@ async function pollStatus() {
     const st = await api("/api/status?since=" + S.msgSince); S.status = st;
     for (const m of st.messages) { S.msgSince = Math.max(S.msgSince, m.t); if (m.kind === "error" || m.kind === "result") consoleLine(m.text, m.kind === "error" ? "err" : ""); }
     const pill = $("st-state"); pill.textContent = st.state; pill.className = "pill " + st.state;
-    const tShown = st.view === "replay" ? `replay t = ${fmt(st.replay_time, 2)} s` : `t = ${fmt(st.sim_time, 2)} s`;
-    $("st-text").textContent = `${tShown} · ${st.phase || "–"} · ${st.active_controller || ""} · ${st.message}`;
+    $("st-text").textContent = st.view === "replay"
+      ? `REPLAY of recorded run ${st.replay_run} · t = ${fmt(st.replay_time, 2)} s · live state: ${st.message}`
+      : `t = ${fmt(st.sim_time, 2)} s · ${st.phase || "–"} · ${st.active_controller || ""} · ${st.message}`;
     $("btn-pause").textContent = st.state === "paused" ? "▶ Resume" : "❚❚ Pause";
     if (document.activeElement !== $("sel-speed")) $("sel-speed").value = String(st.speed);
     if (document.activeElement !== $("sel-quality")) $("sel-quality").value = st.quality;
@@ -169,7 +170,8 @@ async function pollStatus() {
       S.selT = st.replay_time; $("btn-rplay").textContent = st.replay_playing ? "❚❚" : "▶";
     } else S.selT = st.sim_time;
     $("scrub-t").textContent = "t = " + fmt(S.selT, 3) + " s";
-    if (!S.req || (st.state !== S.lastState && ["ready", "finished", "failed"].includes(st.state))) { if (!S.req) fillForm(st.request); showResolved(st.pending_summary); }
+    if (!S.req || (st.state !== S.lastState && ["ready", "finished", "failed"].includes(st.state))) {
+      if (!document.querySelector("#config :focus")) fillForm(st.request); showResolved(st.pending_summary); }
     const key = (st.run_id || "") + "|" + st.view + "|" + (st.replay_run || "") + "|" + st.state;
     const due = st.state === "running" ? Date.now() - (S.teleAt || 0) > 900 : key !== S.teleKey;
     if (due) { S.teleKey = key; S.teleAt = Date.now(); loadTelemetry(); }
@@ -314,7 +316,7 @@ async function init() {
   fillSelect($("f-contact"), Object.entries(S.caps.contact_presets).map(([k, v]) => [k, k]));
   fillSelect($("f-grip"), Object.entries(S.caps.grip_presets).map(([k, v]) => [k, k]));
   fillSelect($("f-force-body"), S.caps.force_bodies.map(b => [b, b]));
-  fillSelect($("sel-joint"), [0, 1, 2, 3, 4, 5, 6].map(j => [j, "joint " + (j + 1)]));
+  fillSelect($("sel-joint"), [0, 1, 2, 3, 4, 5, 6].map(j => [j, "joint " + (j + 1)])); $("sel-joint").value = "1";
   const st = await api("/api/status"); S.status = st; fillForm(st.request); showResolved(st.pending_summary);
   $("f-scenario").onchange = () => { const sc = scenarioOptions(); const ob = sc.default_obstacle;
     $("f-targets").value = (sc.default_targets || []).map(t => t.join(" ")).join("\n");
@@ -325,6 +327,12 @@ async function init() {
     $(id).addEventListener("change", () => { drawWorkspace(); applySettings(); });
   document.querySelectorAll(".presets button").forEach(b => b.onclick = () => { $("f-payload").value = b.dataset.mass; applySettings(); });
   $("btn-apply").onclick = applySettings;
+  $("btn-check").onclick = async () => {
+    if (!(await applySettings())) return;
+    $("apply-msg").className = "msg"; $("apply-msg").textContent = "checking (IK search on a private model) ...";
+    try { const r = await api("/api/preflight");
+      $("apply-msg").innerHTML = r.checks.map(c => `<div class="${c.ok ? "ok" : "bad"}">${c.ok ? "✓" : "✗"} ${esc(c.check)}: ${esc(c.detail)}</div>`).join("");
+    } catch (e) { $("apply-msg").className = "msg err"; $("apply-msg").textContent = e.message; } };
   $("btn-defaults").onclick = async () => { const r = await api("/api/request", { scenario: $("f-scenario").value, controller: scenarioOptions().controllers[0] }); fillForm(r.request); showResolved(r.summary); };
   $("btn-run").onclick = async () => { if (await applySettings()) act("run"); };
   $("btn-pause").onclick = () => act(S.status && S.status.state === "paused" ? "resume" : "pause");

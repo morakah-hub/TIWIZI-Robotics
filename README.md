@@ -37,6 +37,12 @@ built-in interactive viewer shows the result.
   [v0.6](#v06-known-world-pick-and-place-and-payload-study) and
   [`docs/research/v0.6-results.md`](docs/research/v0.6-results.md)).
 
+- **v0.7:** an interactive local **workbench**: a browser UI served by Python (offline, no new
+  dependencies) with a live MuJoCo viewport, run controls, a command console, scene editing, recording and
+  replay, inspectors that tie the motion, the torque-MPC decision, the dynamics and the planning to recorded
+  values, a one-joint MPC sandbox and guided experiments (see
+  [v0.7](#v07-interactive-workbench) and [`docs/workbench-guide.md`](docs/workbench-guide.md)).
+
 All motion is produced by MuJoCo physics: the controller sends commands to the
 Panda's actuators and `mj_step` integrates the dynamics. Joint positions are
 written directly only once, to set the initial state.
@@ -131,6 +137,25 @@ mass errors (-25% to +25%), push directions and sensor noise for the torque cont
 .\.venv\Scripts\python.exe -m pytest tests -v                  # 189 tests, ~3 min
 .\.venv\Scripts\python.exe -m pytest tests\test_planning.py tests\test_planning_demo.py tests\test_planning_benchmark.py -v   # v0.5 planner tests (~1 min)
 ```
+
+## v0.7: interactive workbench
+
+User guide and 20-minute learning path: [`docs/workbench-guide.md`](docs/workbench-guide.md). Report:
+[`docs/research/v0.7-results.md`](docs/research/v0.7-results.md).
+
+```powershell
+.\.venv\Scripts\python.exe workbench.py                      # http://127.0.0.1:8765 (or double-click Workbench.bat)
+.\.venv\Scripts\python.exe -m pytest tests\test_workbench.py tests\test_workbench_math.py -v
+.\.venv\Scripts\python.exe tools\capture_workbench.py        # screenshots + UI demo (headless Chrome/Edge)
+```
+
+![Workbench: MPC inspector on a recorded moment](docs/research/figures/v0.7-05_replay_mpc_inspector.jpg)
+
+- One backend: the UI, the console and the Python API (`workbench.RunRequest`, `run_to_end`) build the same
+  validated request, which resolves to the CLI configs and runs through `SimulationRunner` / `PickPlaceEpisode`.
+- One worker thread owns the simulation and the offscreen renderer; the HTTP threads only queue actions and
+  read copies. Display rate and quality never change the physics timestep.
+- Every run is recorded (10 ms samples + every MPC update) and saved; replay shows recorded data only.
 
 ## v0.6: known-world pick-and-place and payload study
 
