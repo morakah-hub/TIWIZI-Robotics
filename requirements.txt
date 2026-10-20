@@ -9,3 +9,5 @@ PyYAML==6.0.3
 pytest==9.1.1
 # Optional: benchmark plots (benchmark.py skips them if missing). Added 2026-10-17.
 matplotlib==3.11.2
+# Workbench viewport JPEG encoding and the demo-video renderers (tools/render_*.py). Added 2026-10-19.
+pillow==13.0.0

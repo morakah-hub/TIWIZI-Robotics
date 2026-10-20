@@ -187,8 +187,16 @@ class PickPlaceEpisode:
         self.clearance_every = int(pp.get("clearance_every", 5))
         self.metrics: dict = {}
         self.planning: list[dict] = []
+        self.paths: list[dict] = []  # joint paths actually used (planner paths, line IK samples), for display
         self._scratch = mujoco.MjData(m)
         self.v_max = np.asarray(r.velocity_limits)
+        # Optional (v0.7): seeded measurement noise on the controller's arm observations (as SimulationRunner),
+        # and a hook called before every physics step. Supervisor decisions and metrics use the true state.
+        noise = cfg.get("sensor_noise") or {}
+        self._noise_std = (float(noise.get("position_std", 0.0)), float(noise.get("velocity_std", 0.0)))
+        self._rng = np.random.default_rng(int(noise.get("seed", 0)))
+        self.before_step = None
+        self.last_observation = self.last_command = None
         self.tau_lim = np.abs(m.actuator_forcerange[e.arm_actuator_ids]).max(axis=1)
 
     # ------------------------------------------------------------------ measurements
@@ -228,8 +236,15 @@ class PickPlaceEpisode:
         e = self.engine
         t = e.time
         ref = self.ref.reference(t)
+        if self.before_step is not None:  # e.g. an external force pulse on the plant (never seen by the controller)
+            self.before_step(self)
         q, qd = e.arm_qpos(), e.arm_qvel()
+        if self._noise_std[0] > 0 or self._noise_std[1] > 0:  # controller observations only; metrics use the truth
+            q = q + self._rng.normal(0.0, self._noise_std[0], q.shape)
+            qd = qd + self._rng.normal(0.0, self._noise_std[1], qd.shape)
+        self.last_observation = (q, qd)
         ctrl = self.controller.compute(q, qd, ref.q, ref.qd, e.dt, t=t, qdd_ref=ref.qdd)
+        self.last_command = np.asarray(ctrl, float).copy()
         fallback = bool(getattr(self.controller, "using_fallback", False))
         e.set_arm_command(ctrl)
         e.step()
@@ -374,6 +389,7 @@ class PickPlaceEpisode:
         v = seg.validation
         self._configure_checker(mode)
         ok, why = self.checker.path_valid(seg.joint_samples())
+        self.paths.append({"phase": self.phase, "kind": "line", "path": [q.tolist() for q in seg.q_grid]})
         self.planning.append({"phase": self.phase, "kind": "line", "duration_s": seg.duration,
                               "limited_by": seg.limited_by, "max_dev_mm": 1e3 * v.max_position_deviation,
                               "max_rot_deg": float(np.degrees(v.max_rotation_error)), "collision_free": ok,
@@ -397,6 +413,8 @@ class PickPlaceEpisode:
         self.planning.append(info)
         if not plan.success:
             raise EpisodeFailure(self.phase, f"planning failed ({plan.status}): {plan.reason}")
+        self.paths.append({"phase": self.phase, "kind": "rrt", "path": [q.tolist() for q in plan.path],
+                           "raw_path": [q.tolist() for q in plan.raw_path]})
         try:
             seg = JointPathSegment(plan.path, float(self.pp["timing"]["edge_time"]), self.engine.joint_limits,
                                    **self.timing)
@@ -546,15 +564,44 @@ class PickPlaceEpisode:
 
     def run(self, on_step=None) -> dict:
         """Run the episode; `on_step(episode)` is called after every physics step (e.g. to render)."""
-        wall0 = time.perf_counter()
-        failure = None
+        self.start()
+        while self.advance():
+            if on_step is not None:
+                on_step(self)
+        return self.finish()
+
+    # Incremental interface (v0.7 workbench): start(), then advance() one physics step at a time until it
+    # returns False, then finish(). run() is exactly this loop.
+
+    def start(self) -> None:
+        self._wall0 = time.perf_counter()
+        self._program_iter = self._program()
+        self._failure: EpisodeFailure | None = None
+        self.done = False
+
+    def advance(self) -> bool:
+        """Let the supervisor act (this may plan), then take one physics step. False once the episode ended."""
+        if self.done:
+            return False
         try:
-            for _ in self._program():
-                self._step()
-                if on_step is not None:
-                    on_step(self)
+            next(self._program_iter)
+        except StopIteration:
+            self.done = True
+            return False
         except EpisodeFailure as exc:
-            failure = exc
+            self._failure, self.done = exc, True
+            return False
+        self._step()
+        return True
+
+    def abort(self, reason: str) -> None:
+        """End the episode early (e.g. stopped by the user); it is reported as a failure at stage 'stopped'."""
+        if not self.done:
+            self._failure, self.done = EpisodeFailure("stopped", reason), True
+            self._program_iter.close()
+
+    def finish(self) -> dict:
+        failure = self._failure
         if self.phase_log:
             self.phase_log[-1]["t_end"] = float(self.engine.time)
             for a, b in zip(self.phase_log[:-1], self.phase_log[1:]):
@@ -562,7 +609,7 @@ class PickPlaceEpisode:
         if failure is None and self.forbidden_steps:
             failure = EpisodeFailure("contacts", f"{self.forbidden_steps} physics steps with forbidden contacts "
                                                  f"(first: {self.forbidden_events[0]})")
-        return self.result(failure, time.perf_counter() - wall0)
+        return self.result(failure, time.perf_counter() - self._wall0)
 
     def result(self, failure: EpisodeFailure | None, wall: float) -> dict:
         n = max(self.steps, 1)
