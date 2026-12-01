@@ -1,6 +1,6 @@
 # Draft: upstream report to google-deepmind/mujoco
 
-Status: draft, not posted. Reproduction script: `tools/repro_box_box_margin.py` (plain MuJoCo, no
+Status: posted on 2026-12-01 as https://github.com/google-deepmind/mujoco/issues/4030. Reproduction script: `tools/repro_box_box_margin.py` (plain MuJoCo, no
 project code). Related open issue: #2471 ("Intermittent box-box contact with positive contact margin",
 MuJoCo 3.3.0, nearly aligned boxes). This report is a different, deterministic case: the small box is
 near an edge of the large box, at arbitrary orientation. Post as a new issue that links #2471.
