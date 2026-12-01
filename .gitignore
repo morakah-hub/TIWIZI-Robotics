@@ -1,9 +1,35 @@
+# Python and tooling
 .venv/
+venv/
 __pycache__/
 *.pyc
+*.egg-info/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
 .idea/
 .vscode/
-logs/
+
+# Regenerable output. Key result summaries live in docs/research/; demo media in docs/media/.
 results/
+logs/
+*.log
+*.prof
 MUJOCO_LOG.TXT
+
+# Learned-model data and checkpoints (v0.9+). Small test samples live under tests/data/.
+/datasets/
+/checkpoints/
+/runs/
+*.pt
+*.pth
+*.ckpt
+*.npz
+!tests/data/**
+
+# Offline install bundles for the GPU desktop (docs/GPU_RUNBOOK.md)
+/wheels/
+
+# Build output of the technical guide (the PDF in docs/ is committed)
+docs/guide_src/_build/
