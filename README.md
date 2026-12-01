@@ -98,9 +98,13 @@ docs/           research reports, workbench guide, technical guide (PDF), demo m
 
 Results will be added here as each step is measured.
 
-## Model source and license
+## License
+
+Free for any noncommercial use (personal, educational, academic, research, nonprofit): use, copy and
+modify it as you wish, with no credit required. Commercial use needs written permission. See
+[`LICENSE`](LICENSE).
 
 The Panda model comes from
 [google-deepmind/mujoco_menagerie](https://github.com/google-deepmind/mujoco_menagerie)
-(`franka_emika_panda/`, commit `d7b481b`), licensed under Apache-2.0; see
+(`franka_emika_panda/`, commit `d7b481b`) and keeps its own Apache-2.0 license; see
 `robots/models/franka_emika_panda/LICENSE`.

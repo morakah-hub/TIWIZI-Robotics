@@ -1,0 +1,23 @@
+TIWIZI Robotics Noncommercial License
+
+Copyright (c) 2026 Mohamed Essadak Rakah
+
+1. Permission. You may use, copy, modify, merge, publish and share this software and its
+   documentation, and your modified versions of them, for any noncommercial purpose, free of charge.
+   Personal, educational, academic, research and nonprofit use are all noncommercial.
+
+2. No credit required. You do not have to credit the author, keep this notice in copies, or say
+   where the software came from.
+
+3. No commercial use. You may not use this software, its documentation, or any modified version of
+   them for a commercial purpose without the author's prior written permission. A commercial purpose
+   is selling or licensing the software for a fee, including it in a product or service that is sold
+   or earns money, or using it in the business of a for-profit organization. To ask for permission,
+   open an issue at https://github.com/morakah-hub/TIWIZI-Robotics.
+
+4. Third-party parts. Files under robots/models/franka_emika_panda/ (MuJoCo Menagerie) and
+   docs/guide_src/vendor/ (MathJax) belong to their authors and are distributed under their own
+   licenses (Apache-2.0), not this one.
+
+5. No warranty. The software is provided "as is", without warranty of any kind. The author is not
+   liable for any claim, damage or other liability arising from its use.
