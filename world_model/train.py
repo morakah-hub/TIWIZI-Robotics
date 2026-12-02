@@ -152,7 +152,8 @@ def train(wm: dict, data_path: Path, device: str, epochs: int, multistep: int, n
         log(f"epoch {epoch:3d}  train {row['train_loss']:.5f}  val 1-step {row['one_step_mse']:.5f}  "
             f"val 25-step {row['rollout25_state_mse']:.4f}  {row['epoch_s']:.1f} s")
     out = ROOT / cfg_t["output_dir"] / name
-    extra = {"data": str(data_path), "held_out_episodes": held.tolist(), "multistep": multistep, "epochs": epochs,
+    rel = data_path.resolve().relative_to(ROOT).as_posix() if data_path.resolve().is_relative_to(ROOT) else data_path.name
+    extra = {"data": rel, "held_out_episodes": held.tolist(), "multistep": multistep, "epochs": epochs,
              "history": history, "train_s": time.perf_counter() - t0, "device": str(dev),
              "torch": torch.__version__, "python": platform.python_version(),
              "gpu": torch.cuda.get_device_name(0) if dev.type == "cuda" else None, "dataset_meta": ds["meta"]}

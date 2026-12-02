@@ -11,3 +11,5 @@ pytest==9.1.1
 matplotlib==3.11.2
 # Workbench viewport JPEG encoding and the demo-video renderers (tools/render_*.py). Added 2026-10-19.
 pillow==13.0.0
+# Optional: v0.9 world model (world_model/; its tests skip without it): pip install torch (tested: 2.15.0 CPU, 2.11.0+cu128).
+# NVIDIA GPU build: see docs/GPU_RUNBOOK.md. Added 2026-12-01.
