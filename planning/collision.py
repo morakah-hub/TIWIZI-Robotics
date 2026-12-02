@@ -358,6 +358,30 @@ class CollisionChecker:
         for a, b, dist in self._exact_distances(self.clearance):
             yield m.geom_bodyid[a], m.geom_bodyid[b], dist
 
+    def worst_violation(self, q: np.ndarray) -> tuple[float, str]:
+        """Most negative (distance - required distance) over the robot contacts that make q invalid, in m,
+        with the body pair; (0.0, "") if no contact violates its rule. Required distance: the pair's allowed
+        minimum if one is set, 0 for robot-robot pairs, else the clearance. Diagnostic for near misses (v0.8);
+        it does not change any validity decision."""
+        self._collide(q)
+        m = self.model
+        worst, pair = 0.0, ""
+
+        def consider(a, b, dist):
+            nonlocal worst, pair
+            req = self._pair_min[a, b]
+            if np.isnan(req):
+                req = 0.0 if (self._is_robot_geom[a] and self._is_robot_geom[b]) else self.clearance
+            if dist - req < worst:
+                worst, pair = float(dist - req), f"{m.body(m.geom_bodyid[a]).name}-{m.body(m.geom_bodyid[b]).name}"
+        if self.data.ncon:
+            g1, g2, dist = self._contact_arrays()
+            for k in np.nonzero(self._is_robot_geom[g1] | self._is_robot_geom[g2])[0]:
+                consider(int(g1[k]), int(g2[k]), float(dist[k]))
+        for a, b, dist in self._exact_distances(self.clearance):
+            consider(a, b, dist)
+        return worst, pair
+
     def in_collision(self, q: np.ndarray) -> bool:
         """True if q penetrates or comes closer than the clearance (ignores joint limits)."""
         self._collide(q)

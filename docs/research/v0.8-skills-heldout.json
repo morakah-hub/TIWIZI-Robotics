@@ -1,0 +1,241 @@
+{
+ "dev": [
+  {
+   "name": "dev_1",
+   "rail_center": [
+    0.45,
+    0.2
+   ],
+   "rail_yaw_deg": 90.0,
+   "box_center": [
+    0.40774325228440644,
+    0.21837243571439552
+   ],
+   "box_yaw_deg": 105.0,
+   "goal": [
+    0.45,
+    -0.2
+   ],
+   "seed": 3,
+   "mass": 0.4,
+   "gap_mm": 1.6381259308038227,
+   "along_mm": 18.37243571439552,
+   "side": 1,
+   "tags": [
+    "dev",
+    "from sweep_03"
+   ]
+  },
+  {
+   "name": "dev_2",
+   "rail_center": [
+    0.45,
+    0.2
+   ],
+   "rail_yaw_deg": 0.0,
+   "box_center": [
+    0.46364995317549046,
+    0.16163861774650828
+   ],
+   "box_yaw_deg": 0.0,
+   "goal": [
+    0.45,
+    -0.2
+   ],
+   "seed": 5,
+   "mass": 0.4,
+   "gap_mm": 3.361382253491715,
+   "along_mm": 13.649953175490424,
+   "side": -1,
+   "tags": [
+    "dev",
+    "from sweep_05"
+   ]
+  }
+ ],
+ "heldout": [
+  {
+   "name": "ho_translated",
+   "rail_center": [
+    0.4,
+    0.25
+   ],
+   "rail_yaw_deg": 90.0,
+   "box_center": [
+    0.35774325228440645,
+    0.2683724357143955
+   ],
+   "box_yaw_deg": 105.0,
+   "goal": [
+    0.45,
+    -0.2
+   ],
+   "seed": 200,
+   "mass": 0.4,
+   "gap_mm": 1.6381259308038227,
+   "along_mm": 18.37243571439552,
+   "side": 1,
+   "tags": [
+    "translated",
+    "static yaw sweep feasible at none"
+   ]
+  },
+  {
+   "name": "ho_mirrored_end",
+   "rail_center": [
+    0.45,
+    0.2
+   ],
+   "rail_yaw_deg": 90.0,
+   "box_center": [
+    0.40774325228440644,
+    0.1816275642856045
+   ],
+   "box_yaw_deg": 105.0,
+   "goal": [
+    0.45,
+    -0.2
+   ],
+   "seed": 201,
+   "mass": 0.4,
+   "gap_mm": 1.6381259308038227,
+   "along_mm": -18.37243571439552,
+   "side": 1,
+   "tags": [
+    "mirrored (other rail end)",
+    "static yaw sweep feasible at none"
+   ]
+  },
+  {
+   "name": "ho_opposite_side",
+   "rail_center": [
+    0.45,
+    0.26
+   ],
+   "rail_yaw_deg": 90.0,
+   "box_center": [
+    0.4922567477155936,
+    0.2783724357143955
+   ],
+   "box_yaw_deg": 105.0,
+   "goal": [
+    0.45,
+    -0.2
+   ],
+   "seed": 202,
+   "mass": 0.4,
+   "gap_mm": 1.6381259308038227,
+   "along_mm": 18.37243571439552,
+   "side": -1,
+   "tags": [
+    "opposite side of the rail",
+    "static yaw sweep feasible at none"
+   ]
+  },
+  {
+   "name": "ho_rotated",
+   "rail_center": [
+    0.45,
+    0.2
+   ],
+   "rail_yaw_deg": 120.0,
+   "box_center": [
+    0.4042183651397882,
+    0.19478262220026626
+   ],
+   "box_yaw_deg": 135.0,
+   "goal": [
+    0.45,
+    -0.2
+   ],
+   "seed": 203,
+   "mass": 0.4,
+   "gap_mm": 1.6381259308038227,
+   "along_mm": 18.37243571439552,
+   "side": 1,
+   "tags": [
+    "rail rotated 30 deg",
+    "static yaw sweep feasible at none"
+   ]
+  },
+  {
+   "name": "ho_tighter",
+   "rail_center": [
+    0.45,
+    0.2
+   ],
+   "rail_yaw_deg": 90.0,
+   "box_center": [
+    0.40838137821521026,
+    0.22837243571439553
+   ],
+   "box_yaw_deg": 105.0,
+   "goal": [
+    0.45,
+    -0.2
+   ],
+   "seed": 204,
+   "mass": 0.4,
+   "gap_mm": 1.0,
+   "along_mm": 28.37243571439552,
+   "side": 1,
+   "tags": [
+    "1 mm tighter, 10 mm along",
+    "static yaw sweep feasible at none"
+   ]
+  },
+  {
+   "name": "ho_easy",
+   "rail_center": [
+    0.45,
+    0.2
+   ],
+   "rail_yaw_deg": 90.0,
+   "box_center": [
+    0.3693813782152103,
+    0.21837243571439552
+   ],
+   "box_yaw_deg": 105.0,
+   "goal": [
+    0.45,
+    -0.2
+   ],
+   "seed": 205,
+   "mass": 0.4,
+   "gap_mm": 40.0,
+   "along_mm": 18.37243571439552,
+   "side": 1,
+   "tags": [
+    "easy: 40 mm gap",
+    "static yaw sweep feasible at [0.0, 30.0, 120.0, 150.0]"
+   ]
+  },
+  {
+   "name": "ho_open_table",
+   "rail_center": [
+    0.52,
+    0.1
+   ],
+   "rail_yaw_deg": 0.0,
+   "box_center": [
+    0.52,
+    0.3906186217847898
+   ],
+   "box_yaw_deg": 15.0,
+   "goal": [
+    0.45,
+    -0.2
+   ],
+   "seed": 206,
+   "mass": 0.4,
+   "gap_mm": 250.0,
+   "along_mm": 0.0,
+   "side": 1,
+   "tags": [
+    "easy: open table",
+    "static yaw sweep feasible at [0.0, 30.0, 60.0, 90.0, 120.0, 150.0]"
+   ]
+  }
+ ],
+ "sha256": "a557ea1524964b9137866bc9b2f72084b69829374fdd568c386fe5595edbd71f"
+}

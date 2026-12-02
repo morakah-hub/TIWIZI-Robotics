@@ -196,6 +196,7 @@ class PickPlaceEpisode:
         self._noise_std = (float(noise.get("position_std", 0.0)), float(noise.get("velocity_std", 0.0)))
         self._rng = np.random.default_rng(int(noise.get("seed", 0)))
         self.before_step = None
+        self.grasp_phases = GRASP_PHASES  # phases with intended finger-object contact (extended by v0.8 subclasses)
         self.last_observation = self.last_command = None
         self.tau_lim = np.abs(m.actuator_forcerange[e.arm_actuator_ids]).max(axis=1)
 
@@ -288,7 +289,7 @@ class PickPlaceEpisode:
         forbidden |= (lo == ENV) & ((hi == ROBOT) | (hi == FINGER))      # robot - environment
         forbidden |= (lo >= ROBOT) & (hi <= FINGER)                      # robot self-contact
         forbidden |= (lo == ROBOT) & (hi == OBJECT)                      # hand/links - object
-        if self.phase not in GRASP_PHASES:
+        if self.phase not in self.grasp_phases:
             forbidden |= (lo == FINGER) & (hi == OBJECT)
         obj_env = (lo == ENV) & (hi == OBJECT)
         if obj_env.any():
@@ -426,15 +427,23 @@ class PickPlaceEpisode:
     # ------------------------------------------------------------------ the task
 
     def _program(self):
+        yield from self._pick_place(self.case["place"], float(self.pp["grasp"].get("yaw", 0.0)))
+
+    def _pick_place(self, place_xy, yaw: float):
+        """One pick-and-place job from the *current* measured state (v0.8: reused by persistent episodes).
+
+        The object pose is read when the job starts, the first motion is planned from the current
+        reference, and the job ends with the verifier (EpisodeFailure on any failed check)."""
         pp, cr = self.pp, self.criteria
         g = pp["grasp"]
-        R = top_down_rotation(float(g.get("yaw", 0.0)))
+        R = top_down_rotation(float(yaw))
         line_t = float(pp["timing"]["line_time"])
         obj0, _ = self.object_pose()
         belief = obj0 + np.r_[np.asarray(self.fault.get("grasp_offset", [0, 0]), float), 0.0]
         grasp = belief + np.array([0.0, 0.0, g["height_above_center"]])
         pre = grasp + np.array([0.0, 0.0, g["approach_height"]])
         self.metrics["object_initial"] = obj0.tolist()
+        self.metrics["grasp_yaw_deg"] = float(np.degrees(yaw))
 
         self._enter("approach")
         yield from self._execute(self._plan_move(pre, R, "free"))
@@ -487,7 +496,7 @@ class PickPlaceEpisode:
         self.metrics["hold_slip_mm"] = 1e3 * slip["max"]
 
         self._enter("transport")
-        place = np.array([*self.case["place"], pp["table_height"] + self.obj_half[2]])
+        place = np.array([*place_xy, pp["table_height"] + self.obj_half[2]])
         place_belief = place + np.r_[np.asarray(self.fault.get("place_offset", [0, 0]), float), 0.0]
         # Where the end effector must be to put the object's center on the target: the measured
         # end-effector-to-object offset of the actual grasp (known world, measured state).

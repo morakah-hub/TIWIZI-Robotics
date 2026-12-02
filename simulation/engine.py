@@ -30,13 +30,14 @@ def environment_path(name: str) -> Path:
 def apply_overrides(env: mujoco.MjSpec, overrides: dict | None) -> None:
     """Change environment geometry in the spec (the XML file is untouched).
 
-    `overrides` = {"bodies": {name: {"pos": [x, y, z]}}, "geoms": {name: {"size": [...], "pos": [...]}}}.
+    `overrides` = {"bodies": {name: {"pos": [x, y, z], "quat": [w, x, y, z]}}, "geoms": {name: {"size": [...], "pos": [...]}}}.
+    Body "quat" (v0.8) orients a fixture or the free object (e.g. a rail at an angle).
     Geoms also accept "mass" (kg, inertia follows from the shape) and "friction" ([slide, spin, roll])
     (v0.6: the manipulated object's mass and friction per episode).
     Used for episodes whose obstacle geometry differs from the file (v0.5.1); the
     planner's collision checker copies the compiled model, so it sees the same geometry.
     """
-    for kind, lookup, fields in (("bodies", env.body, ("pos",)), ("geoms", env.geom, ("pos", "size", "mass", "friction"))):
+    for kind, lookup, fields in (("bodies", env.body, ("pos", "quat")), ("geoms", env.geom, ("pos", "size", "mass", "friction"))):
         for name, values in ((overrides or {}).get(kind) or {}).items():
             element = lookup(name)
             if element is None:

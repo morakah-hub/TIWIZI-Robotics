@@ -1,0 +1,66 @@
+# v0.8 milestone 1: goal-conditioned recovery in a persistent episode (simulation/persistent.py, recovery.py).
+#
+#   .\.venv\Scripts\python.exe recovery.py --demo                      # A/B order demo + harmful repair (L1)
+#   .\.venv\Scripts\python.exe recovery.py --batch --jobs 2            # every case x method -> results\v0.8\recovery
+#
+# One free box, the v0.6 CTC + disturbance observer, planner, gripper, contact monitor and placement criteria.
+# Box poses are MuJoCo ground truth (labelled "mujoco_ground_truth" in every decision); no perception yet.
+
+extends: pick_place.yaml
+
+recovery:
+  horizon: 40.0          # s: observation window; the final settled state is scored here for every method
+  order_time: 2.0        # s: the first work order arrives (the same for every method and case)
+  max_jobs: 3            # pick-and-place attempts per episode (initial + repairs + retries)
+  min_job_time: 13.0     # s: no attempt is started that could not finish inside the window
+  stable_window: 1.0     # s: the goal must hold over the last second of the window
+  record_every: 5        # physics steps between trace samples (10 ms)
+  change_threshold: 0.002  # m: repeat_on_change re-places the part if it moved more than this
+
+methods: [one_pass, repeat_on_change, goal_aware]
+
+# Work-order positions: A is the first order; B is where the coworker moves the part in the order demo.
+# The object and A positions are the v0.6 development cases dev_free_1..3 (same seeds).
+layouts:
+  - {name: L1, object: [0.50, 0.20], A: [0.50, -0.20], B: [0.50, -0.05], seed: 0}
+  - {name: L2, object: [0.45, -0.15], A: [0.60, 0.10], B: [0.45, 0.10], seed: 1}
+  - {name: L3, object: [0.60, 0.00], A: [0.40, 0.25], B: [0.55, 0.25], seed: 2}
+
+# Coworker scripts (evaluator side; never given to the supervisor). `to: A|B` is resolved per layout.
+# Forces act 5 mm above the table so the box slides rather than tips (see simulation/persistent.py).
+interventions:
+  none: []
+  # Pushes are one smooth half-sine force (peak `force`, length `duration`). With friction 1 a fast free slide
+  # tips this 50 x 50 x 60 mm box when friction stops it (mu > half-width / center height); the fading force
+  # keeps the deceleration gentle. Box-only tuning: 4.5 N / 0.2 s -> ~4 mm, 5 N / 0.35 s -> ~35 mm, no tilt.
+  acceptable:      # a nudge that leaves the part inside the 10 mm tolerance
+    - {kind: push, profile: half_sine, force: [-4.5, 0.0], duration: 0.2, height: 0.005, trigger: {after_job: 0, delay: 1.0}}
+  harmful:         # a push toward the robot that moves the part out of tolerance
+    - {kind: push, profile: half_sine, force: [-5.0, 0.0], duration: 0.35, height: 0.005, trigger: {after_job: 0, delay: 1.0}}
+  harmful_side:    # the same push sideways (+y)
+    - {kind: push, profile: half_sine, force: [0.0, 5.0], duration: 0.35, height: 0.005, trigger: {after_job: 0, delay: 1.0}}
+  # Slides: the coworker's hand holds the box upright (uprighting torque) and slides it along the table with
+  # at most 7 N; the box still slides against table friction. It lets go after `hold` s at the goal; hold is
+# shorter than the supervisor's 0.2 s settle test, so no supervisor decides while the hand is on the part.
+  helpful:         # the coworker puts the part on A before the order arrives
+    - {kind: slide, to: A, duration: 1.5, hold: 0.15, trigger: {at: 0.1}}
+  order_A:         # the physical move A -> B; when the coworker lets go, the order (re-issued) is still A
+    - {kind: slide, to: B, duration: 1.2, hold: 0.15, trigger: {after_job: 0, delay: 1.0},
+       issue_order: {label: A, target: A}}
+  order_B:         # identical move; the order is revised to B when the coworker lets go
+    - {kind: slide, to: B, duration: 1.2, hold: 0.15, trigger: {after_job: 0, delay: 1.0},
+       issue_order: {label: B, target: B}}
+
+  tipping_push:    # known limitation (not in the batch): a short constant 7 N push; the box slides ~0.1 m and
+                   # tips onto its side when friction stops it. Re-orienting a tipped box is out of scope.
+    - {kind: push, profile: constant, force: [-7.0, 0.0], duration: 0.10, height: 0.005, trigger: {after_job: 0, delay: 1.0}}
+
+batch_interventions: [none, acceptable, harmful, harmful_side, helpful, order_A, order_B]
+
+# Extra cases that exercise the retry limit and the logged failure reasons (in the batch, L1 only):
+#   tipping_push: the goal is violated, but the box lies on its side, so every grasp fails the width check;
+#   place_offset fault: every placement command is biased 30 mm in x (the v0.6 negative control), so the
+#   placement never meets the tolerance and repairs cannot fix it.
+extra_cases:
+  - {layout: L1, intervention: tipping_push}
+  - {layout: L1, intervention: none, fault: {place_offset: [0.03, 0.0]}}

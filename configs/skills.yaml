@@ -1,0 +1,77 @@
+# v0.8 milestone 2: manipulation skill discovery next to a fixed rail (simulation/skills.py, skill_discovery.py).
+#
+#   .\.venv\Scripts\python.exe skill_discovery.py challenge            # sweep rail/box layouts, find failing dev cases
+#   .\.venv\Scripts\python.exe skill_discovery.py discover             # search for a maneuver, save the recipe
+#   .\.venv\Scripts\python.exe skill_discovery.py evaluate             # frozen recipe vs baselines on held-out layouts
+#
+# Known world (MuJoCo ground truth for the box and rail pose). Same controller (CTC + observer), planner,
+# collision checker, gripper, contact monitor and placement criteria as v0.6.
+
+extends: pick_place.yaml
+
+environment: pick_place_rail
+
+skills:
+  fixture: {body: fixture, geom: rail, half_size: [0.06, 0.01, 0.02]}   # 120 x 20 x 40 mm (matches the XML)
+  partial_yaws: [0.0, 90.0]     # grasp yaws (relative to the box) probed after slides for partial credit
+  slide:
+    finger_width: 0.012         # fingers nearly closed while pushing (fully closed = finger-finger self-contact)
+    ee_height: 0.028            # default push height: end effector 28 mm above the table (fingertips 19 mm). Bounds:
+                                #   >= 0.028 keeps the hand underside (ee + 37 mm) 5 mm above the 60 mm box top;
+                                #   higher contact tips the box more (friction 1 > half-width / height).
+    finger_extent:              # m from the end effector to the pushing surface (measured on the model, 12 mm gap)
+      along_face: 0.0105        #   finger axis along the face: side of the fingers
+      across_face: 0.0323       #   finger axis along the push: outer side of the leading finger
+    # Measured: fingertips 8.9 mm below the end effector; hand underside 37 mm above it, +-31.6 mm across and
+    # +-100 mm along the finger axis.
+    standoff: 0.015             # gap between the fingertips and the face before the push / after the back-off
+    approach_height: 0.08       # straight-line descent beside the face from 80 mm above the push height
+    push_time: 2.0              # requested s for the push line (lengthened to the limits if needed)
+    finger_table_min: 0.005     # fingers vs table while beside the box (the only clearance relaxed for slides)
+    object_fixture_min: 0.001   # predicted box sweep vs fixture during a push (the plant forbids contact)
+    release_hand_object_min: 0.0  # hand vs box when backing off (no predicted penetration; plant contact forbidden)
+    observe_timeout: 3.0        # s for the box to settle after the gripper reopens
+
+# Layout sweep for the challenge (seeded). Box yaw relative to the rail, rail yaw in the world, gap between the
+# box and the rail's long face, offset along the rail. Goal: an open spot on the table.
+challenge:
+  seed: 0
+  samples: 24
+  rail_centers: [[0.50, 0.15], [0.45, 0.20], [0.55, 0.12]]
+  rail_yaw_deg: [0.0, 30.0, 60.0, 90.0]
+  box_yaw_rel_deg: [0.0, 0.0, 15.0]          # mostly aligned, sometimes rotated
+  gap_mm: [1.0, 20.0]
+  along_mm: [-40.0, 40.0]
+  side: [1, -1]
+  goal: [0.45, -0.20]
+  yaw_sweep_deg: [0.0, 30.0, 60.0, 90.0, 120.0, 150.0]   # the "small yaw-only sweep" baseline
+
+search:
+  seed: 0
+  candidates: 32                # seeded random candidates per development setup
+  # Pass 1 (logged in docs/research/v0.8-results.md): 2 rounds, global top 4, sigma 5 mm -> 0 placements; the
+  # refinement kept polishing one structure. Pass 2: refine the best candidate of each distinct structure.
+  refine_rounds: 4              # rounds of: best `refine_top` candidates x `refine_each` perturbed variants
+  refine_top: 6
+  refine_each: 3
+  refine_diverse: true          # best candidate per distinct structure (faces x hand orientations)
+  max_slides: 2
+  slide_count_weights: [0.2, 0.5, 0.3]   # P(0, 1, 2 preparatory slides)
+  contact_offset: [-0.025, 0.025] # m (the face is 50 mm wide)
+  distance: [0.02, 0.16]          # m
+  height: [0.024, 0.034]          # m, end-effector height while pushing
+  hands: [along_face, across_face]
+  grasp_yaw_rel_deg: [0.0, 90.0, 45.0, -30.0, 30.0]   # sampled grasp yaws (0 and 90 are box-aligned)
+  refine_sigma: {contact_offset: 0.008, distance: 0.025, height: 0.002, yaw_switch: 0.5, drop_last: 0.2}
+  # The one maneuver added from the failure logs of passes 1-2 (512 trials): fingers-across-the-push slides
+  # caused all 195 hand-box rejections and all 41 tipping failures; fingers-along-the-face slides were rejected
+  # only for the rail clearance, mostly with the contact on the rail-side half of the face. far_edge = a
+  # fingers-along-the-face slide on a u face whose contact is the face edge farthest from the rail. The search
+  # still chooses the face, stroke, height and grasp yaw; it competes with the generic slides under the same score.
+  far_edge:
+    probability: 0.3            # share of sampled slides that use the far-edge maneuver
+    edge_margin: 0.0            # m inside the face edge
+
+nudge:                          # baseline: one fixed nudge toward the goal, then the stock grasp
+  distance: 0.06
+  contact_offset: 0.0

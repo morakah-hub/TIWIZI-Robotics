@@ -1,0 +1,70 @@
+case,layout,intervention,method,robot_fault,intervention_effect,intervention_displacement_mm,arm_clearance_at_intervention_mm,final_order,stable_goal_completion,final_distance_mm,final_tilt_deg,harmful_left_uncorrected,pick_attempts,unnecessary_pick_attempts,failed_attempts,forbidden_contact_steps,robot_busy_sim_s,goal_satisfied_since_s,sim_time_s,wall_time_s,unrecoverable,attempt_outcomes
+L1:none,L1,none,one_pass,,,,,A,True,0.11,0.0,0,1,0,0,0,9.96,9.609999999999879,40.0,6.16,,success
+L1:none,L1,none,repeat_on_change,,,,,A,True,0.11,0.0,0,1,0,0,0,9.96,9.609999999999879,40.0,6.66,,success
+L1:none,L1,none,goal_aware,,,,,A,True,0.11,0.0,0,1,0,0,0,9.96,9.609999999999879,40.0,5.86,,success
+L1:acceptable,L1,acceptable,one_pass,,acceptable,3.71,81.1,A,True,3.74,0.0,0,1,0,0,0,9.96,9.609999999999879,40.0,5.54,,success
+L1:acceptable,L1,acceptable,repeat_on_change,,acceptable,3.71,81.1,A,True,0.11,0.0,0,2,1,0,0,19.92,20.949999999999267,40.0,6.1,,success; success
+L1:acceptable,L1,acceptable,goal_aware,,acceptable,3.71,81.1,A,True,3.74,0.0,0,1,0,0,0,9.96,9.609999999999879,40.0,5.36,,success
+L1:harmful,L1,harmful,one_pass,,harmful,34.82,81.1,A,False,34.85,0.0,1,1,0,0,0,9.96,,40.0,6.01,,success
+L1:harmful,L1,harmful,repeat_on_change,,harmful,34.82,81.1,A,True,0.12,0.0,0,2,0,0,0,19.92,21.149999999999157,40.0,6.21,,success; success
+L1:harmful,L1,harmful,goal_aware,,harmful,34.82,81.1,A,True,0.12,0.0,0,2,0,0,0,19.92,21.149999999999157,40.0,6.46,,success; success
+L1:harmful_side,L1,harmful_side,one_pass,,harmful,34.82,81.1,A,False,34.81,0.0,1,1,0,0,0,9.96,,40.0,5.39,,success
+L1:harmful_side,L1,harmful_side,repeat_on_change,,harmful,34.82,81.1,A,True,0.11,0.0,0,2,0,0,0,19.92,21.149999999999157,40.0,6.28,,success; success
+L1:harmful_side,L1,harmful_side,goal_aware,,harmful,34.82,81.1,A,True,0.11,0.0,0,2,0,0,0,19.92,21.149999999999157,40.0,6.7,,success; success
+L1:helpful,L1,helpful,one_pass,,helpful,400.09,458.3,A,True,0.12,0.0,0,1,1,0,0,9.96,9.609999999999879,40.0,5.45,,success
+L1:helpful,L1,helpful,repeat_on_change,,helpful,400.09,458.3,A,True,0.12,0.0,0,1,1,0,0,9.96,9.609999999999879,40.0,5.49,,success
+L1:helpful,L1,helpful,goal_aware,,helpful,400.09,458.3,A,True,0.14,0.0,0,0,0,0,0,0,1.380000000000001,40.0,5.87,,
+L1:order_A,L1,order_A,one_pass,,harmful,149.97,81.1,A,False,149.96,0.0,1,1,0,0,0,9.96,,40.0,5.79,,success
+L1:order_A,L1,order_A,repeat_on_change,,harmful,149.97,81.1,A,True,0.16,0.0,0,2,0,0,0,19.92,21.98999999999869,40.0,6.01,,success; success
+L1:order_A,L1,order_A,goal_aware,,harmful,149.97,81.1,A,True,0.16,0.0,0,2,0,0,0,19.92,21.98999999999869,40.0,5.31,,success; success
+L1:order_B,L1,order_B,one_pass,,helpful,149.97,81.1,B,True,0.11,0.0,0,1,0,0,0,9.96,13.910000000001315,40.0,4.81,,success
+L1:order_B,L1,order_B,repeat_on_change,,helpful,149.97,81.1,B,False,149.88,0.0,0,2,1,0,0,19.92,,40.0,6.4,,success; success
+L1:order_B,L1,order_B,goal_aware,,helpful,149.97,81.1,B,True,0.11,0.0,0,1,0,0,0,9.96,13.910000000001315,40.0,5.14,,success
+L2:none,L2,none,one_pass,,,,,A,True,1.71,0.0,0,1,0,0,0,9.96,9.609999999999879,40.0,5.81,,success
+L2:none,L2,none,repeat_on_change,,,,,A,True,1.71,0.0,0,1,0,0,0,9.96,9.609999999999879,40.0,6.97,,success
+L2:none,L2,none,goal_aware,,,,,A,True,1.71,0.0,0,1,0,0,0,9.96,9.609999999999879,40.0,6.57,,success
+L2:acceptable,L2,acceptable,one_pass,,acceptable,3.71,80.5,A,True,4.13,0.0,0,1,0,0,0,9.96,9.609999999999879,40.0,6.17,,success
+L2:acceptable,L2,acceptable,repeat_on_change,,acceptable,3.71,80.5,A,True,0.12,0.0,0,2,1,0,0,19.92,20.949999999999267,40.0,6.9,,success; success
+L2:acceptable,L2,acceptable,goal_aware,,acceptable,3.71,80.5,A,True,4.13,0.0,0,1,0,0,0,9.96,9.609999999999879,40.0,5.66,,success
+L2:harmful,L2,harmful,one_pass,,harmful,34.82,80.5,A,False,34.91,0.0,1,1,0,0,0,9.96,,40.0,6.28,,success
+L2:harmful,L2,harmful,repeat_on_change,,harmful,34.82,80.5,A,True,0.13,0.0,0,2,0,0,0,19.92,21.149999999999157,40.0,6.65,,success; success
+L2:harmful,L2,harmful,goal_aware,,harmful,34.82,80.5,A,True,0.13,0.0,0,2,0,0,0,19.92,21.149999999999157,40.0,6.72,,success; success
+L2:harmful_side,L2,harmful_side,one_pass,,harmful,34.82,80.5,A,False,33.11,0.0,1,1,0,0,0,9.96,,40.0,5.47,,success
+L2:harmful_side,L2,harmful_side,repeat_on_change,,harmful,34.82,80.5,A,True,0.11,0.0,0,2,0,0,0,19.92,21.149999999999157,40.0,6.29,,success; success
+L2:harmful_side,L2,harmful_side,goal_aware,,harmful,34.82,80.5,A,True,0.11,0.0,0,2,0,0,0,19.92,21.149999999999157,40.0,6.36,,success; success
+L2:helpful,L2,helpful,one_pass,,helpful,291.88,396.9,A,True,0.11,0.0,0,1,1,0,0,9.96,9.609999999999879,40.0,5.54,,success
+L2:helpful,L2,helpful,repeat_on_change,,helpful,291.88,396.9,A,True,0.11,0.0,0,1,1,0,0,9.96,9.609999999999879,40.0,5.26,,success
+L2:helpful,L2,helpful,goal_aware,,helpful,291.88,396.9,A,True,0.35,0.0,0,0,0,0,0,0,1.360000000000001,40.0,4.5,,
+L2:order_A,L2,order_A,one_pass,,harmful,149.76,80.5,A,False,149.81,0.0,1,1,0,0,0,9.96,,40.0,5.58,,success
+L2:order_A,L2,order_A,repeat_on_change,,harmful,149.76,80.5,A,True,0.36,0.0,0,2,0,0,0,19.92,22.02999999999867,40.0,6.36,,success; success
+L2:order_A,L2,order_A,goal_aware,,harmful,149.76,80.5,A,True,0.36,0.0,0,2,0,0,0,19.92,22.02999999999867,40.0,6.14,,success; success
+L2:order_B,L2,order_B,one_pass,,helpful,149.76,80.5,B,True,0.22,0.0,0,1,0,0,0,9.96,13.910000000001315,40.0,6.17,,success
+L2:order_B,L2,order_B,repeat_on_change,,helpful,149.76,80.5,B,False,149.94,0.0,0,2,1,0,0,19.92,,40.0,6.36,,success; success
+L2:order_B,L2,order_B,goal_aware,,helpful,149.76,80.5,B,True,0.22,0.0,0,1,0,0,0,9.96,13.910000000001315,40.0,5.88,,success
+L3:none,L3,none,one_pass,,,,,A,True,2.43,0.0,0,1,0,0,0,10.26,9.649999999999892,40.0,5.97,,success
+L3:none,L3,none,repeat_on_change,,,,,A,True,2.43,0.0,0,1,0,0,0,10.26,9.649999999999892,40.0,5.81,,success
+L3:none,L3,none,goal_aware,,,,,A,True,2.43,0.0,0,1,0,0,0,10.26,9.649999999999892,40.0,5.73,,success
+L3:acceptable,L3,acceptable,one_pass,,acceptable,3.71,80.5,A,True,4.49,0.0,0,1,0,0,0,10.26,9.649999999999892,40.0,4.84,,success
+L3:acceptable,L3,acceptable,repeat_on_change,,acceptable,3.71,80.5,A,True,0.11,0.0,0,2,1,0,0,20.42,21.44999999999899,40.0,5.65,,success; success
+L3:acceptable,L3,acceptable,goal_aware,,acceptable,3.71,80.5,A,True,4.49,0.0,0,1,0,0,0,10.26,9.649999999999892,40.0,5.87,,success
+L3:harmful,L3,harmful,one_pass,,harmful,34.82,80.5,A,False,34.96,0.0,1,1,0,0,0,10.26,,40.0,5.26,,success
+L3:harmful,L3,harmful,repeat_on_change,,harmful,34.82,80.5,A,True,0.13,0.0,0,2,0,0,0,20.23,21.459999999998985,40.0,5.92,,success; success
+L3:harmful,L3,harmful,goal_aware,,harmful,34.82,80.5,A,True,0.13,0.0,0,2,0,0,0,20.23,21.459999999998985,40.0,5.92,,success; success
+L3:harmful_side,L3,harmful_side,one_pass,,harmful,34.82,80.5,A,False,37.25,0.0,1,1,0,0,0,10.26,,40.0,5.3,,success
+L3:harmful_side,L3,harmful_side,repeat_on_change,,harmful,34.82,80.5,A,True,0.11,0.0,0,2,0,0,0,20.23,21.459999999998985,40.0,5.55,,success; success
+L3:harmful_side,L3,harmful_side,goal_aware,,harmful,34.82,80.5,A,True,0.11,0.0,0,2,0,0,0,20.23,21.459999999998985,40.0,5.85,,success; success
+L3:helpful,L3,helpful,one_pass,,helpful,320.08,452.4,A,True,0.11,0.0,0,1,1,0,0,10.18,9.829999999999952,40.0,5.78,,success
+L3:helpful,L3,helpful,repeat_on_change,,helpful,320.08,452.4,A,True,0.11,0.0,0,1,1,0,0,10.18,9.829999999999952,40.0,5.74,,success
+L3:helpful,L3,helpful,goal_aware,,helpful,320.08,452.4,A,True,0.13,0.0,0,0,0,0,0,0,1.370000000000001,40.0,5.52,,
+L3:order_A,L3,order_A,one_pass,,harmful,150.04,80.5,A,False,149.96,0.0,1,1,0,0,0,10.26,,40.0,5.55,,success
+L3:order_A,L3,order_A,repeat_on_change,,harmful,150.04,80.5,A,True,0.91,0.0,0,2,0,0,0,20.23,22.29999999999852,40.0,6.33,,success; success
+L3:order_A,L3,order_A,goal_aware,,harmful,150.04,80.5,A,True,0.91,0.0,0,2,0,0,0,20.23,22.29999999999852,40.0,6.14,,success; success
+L3:order_B,L3,order_B,one_pass,,helpful,150.04,80.5,B,True,0.12,0.0,0,1,0,0,0,10.26,14.220000000001418,40.0,5.87,,success
+L3:order_B,L3,order_B,repeat_on_change,,helpful,150.04,80.5,B,False,150.02,0.0,0,2,1,0,0,20.23,,40.0,6.46,,success; success
+L3:order_B,L3,order_B,goal_aware,,helpful,150.04,80.5,B,True,0.12,0.0,0,1,0,0,0,10.26,14.220000000001418,40.0,5.8,,success
+L1:tipping_push,L1,tipping_push,one_pass,,harmful,107.86,81.1,A,False,107.9,90.0,1,1,0,0,0,9.96,,40.0,5.2,,success
+L1:tipping_push,L1,tipping_push,repeat_on_change,,harmful,107.86,81.1,A,False,107.67,90.0,1,3,0,2,0,19.37,,40.0,6.49,,"success; failed (close: fingers at 59.4 mm, object is 50 mm wide: not holding the object); failed (close: fingers at 59.4 mm, object is 50 mm wide: not holding the object)"
+L1:tipping_push,L1,tipping_push,goal_aware,,harmful,107.86,81.1,A,False,107.67,90.0,1,3,0,2,0,19.37,,40.0,6.2,,"success; failed (close: fingers at 59.4 mm, object is 50 mm wide: not holding the object); failed (close: fingers at 59.4 mm, object is 50 mm wide: not holding the object)"
+L1:none+place_offset_fault,L1,none,one_pass,"{""place_offset"": [0.03, 0.0]}",,,,A,False,29.94,0.0,0,1,0,1,0,11.55,,40.0,5.74,,failed (verify: object 29.9 mm from the target (> 10 mm))
+L1:none+place_offset_fault,L1,none,repeat_on_change,"{""place_offset"": [0.03, 0.0]}",,,,A,False,30.01,0.0,0,3,0,3,0,34.67,,40.0,6.78,,failed (verify: object 29.9 mm from the target (> 10 mm)); failed (verify: object 30.0 mm from the target (> 10 mm)); failed (verify: object 30.0 mm from the target (> 10 mm))
+L1:none+place_offset_fault,L1,none,goal_aware,"{""place_offset"": [0.03, 0.0]}",,,,A,False,30.01,0.0,0,3,0,3,0,34.67,,40.0,6.88,,failed (verify: object 29.9 mm from the target (> 10 mm)); failed (verify: object 30.0 mm from the target (> 10 mm)); failed (verify: object 30.0 mm from the target (> 10 mm))
