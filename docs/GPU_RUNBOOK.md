@@ -88,4 +88,30 @@ install on the desktop with `pip install --no-index --find-links wheels -r requi
 Each entry: what to run, which files are needed, the commands, the expected time, and what to bring
 back. Entries are added as jobs come up.
 
-_(none yet; v0.9 jobs will be listed here)_
+### Job v0.9-A: GPU timing of the learned-model planner (MPPI)
+
+- **Why:** on the laptop CPU one MPPI iteration with the 5 x (4 x 512) ensemble takes ~100 ms, five
+  times the 20 ms control period. The question is whether a GPU brings it under 20 ms.
+- **Files needed:** the repository (`git pull`) and the trained checkpoint
+  `checkpoints\<run>\model.pt` (git-ignored; copy it with `scp` or a USB drive).
+- **Commands (desktop):**
+  ```powershell
+  cd $HOME\robotics-lab; git pull
+  .\.venv\Scripts\python.exe tools\check_gpu.py
+  .\.venv\Scripts\python.exe -m world_model.compare --model checkpoints\<run>\model.pt --controllers learned_mppi --seeds 5 --device cuda --output results\v0.9\compare_gpu.json
+  ```
+- **Expected time:** ~10 min.
+- **Bring back:** `results\v0.9\compare_gpu.json` and the `check_gpu.py` output.
+
+### Job v0.9-B: larger dataset and multi-step training sweep
+
+- **Why:** the laptop (8 GB RAM) can collect with one worker only; the desktop (16 GB, 8 cores) can
+  collect ~5x more data in the same time and train the horizon sweep.
+- **Commands (desktop):**
+  ```powershell
+  .\.venv\Scripts\python.exe -m world_model.collect --workers 10 --explore 1500 --pick-place 600 --output datasets\wm_v2.npz
+  foreach ($h in 0, 10, 25) { .\.venv\Scripts\python.exe -m world_model.train --data datasets\wm_v2.npz --device cuda --multistep $h --name wm_v2_h$h }
+  foreach ($h in 0, 10, 25) { .\.venv\Scripts\python.exe -m world_model.evaluate --model checkpoints\wm_v2_h$h\model.pt --device cuda }
+  ```
+- **Expected time:** collection ~30-40 min, training ~10-30 min per model on the RTX 3060 Ti.
+- **Bring back:** `results\v0.9\wm_v2_*` (eval.json, horizon.png) and `checkpoints\wm_v2_*\model.pt`.

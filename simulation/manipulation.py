@@ -40,7 +40,7 @@ import numpy as np
 
 from planning.motion_planner import MotionPlanner, PlanningSettings
 from robots.panda import Panda
-from simulation.engine import SimulationEngine
+from simulation.engine import SimulationEngine, apply_physics
 from simulation.kinematics import ArmKinematics, rotation_angle
 from simulation.runner import CONTROLLER_ACTUATION, _merge, build_controller, controller_kind
 from controllers.dynamics import ArmInverseDynamics
@@ -108,15 +108,7 @@ class PickPlaceEpisode:
         self.engine = e = SimulationEngine(case.get("environment", cfg["environment"]), Panda(
             actuation=CONTROLLER_ACTUATION[kind], gripper_stiffness=rob.get("gripper_stiffness"),
             gripper_damping=rob.get("gripper_damping")), overrides)
-        physics = cfg.get("physics") or {}  # contact-solver options of the plant (and its copies)
-        for key in ("cone", "impratio", "noslip_iterations", "timestep"):
-            if key in physics:
-                value = physics[key]
-                if key == "cone":
-                    value = {"pyramidal": mujoco.mjtCone.mjCONE_PYRAMIDAL, "elliptic": mujoco.mjtCone.mjCONE_ELLIPTIC}[value]
-                setattr(e.model.opt, key, value)
-        if "friction_scale" in physics:  # sensitivity check: sliding friction of every geom (plant only)
-            e.model.geom_friction[:, 0] *= float(physics["friction_scale"])
+        apply_physics(e.model, cfg.get("physics"))
         cm = cfg.get("controller_model") or {}
         if not cm.get("contacts", True):
             e.controller_model = e.contact_free_model(cm.get("nominal_masses"))

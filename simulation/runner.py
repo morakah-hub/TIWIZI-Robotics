@@ -33,7 +33,7 @@ from controllers.prediction import MuJoCoPredictionModel
 from controllers.torque_mpc import TorqueMPCController, TorqueMPCWeights
 from planning.motion_planner import MotionPlanner, PlanningSettings
 from robots.panda import Panda
-from simulation.engine import PROJECT_ROOT, SimulationEngine
+from simulation.engine import PROJECT_ROOT, SimulationEngine, apply_physics
 from simulation.kinematics import ArmKinematics
 from tasks.joint_target import JointTargetTask
 from tasks.planned_joint import PlannedJointTask
@@ -47,9 +47,11 @@ CONTROLLER_TYPES = {
     "joint_mpc": "joint_mpc", "mpc": "joint_mpc",
     "torque_ctc": "torque_ctc", "ctc": "torque_ctc",
     "torque_mpc": "torque_mpc",
+    "learned_mppi": "learned_mppi",  # v0.9: MPPI on the learned dynamics model (needs PyTorch)
 }
 # Each controller requires one actuator model; the engine is built to match.
-CONTROLLER_ACTUATION = {"joint_pid": "position", "joint_mpc": "position", "torque_ctc": "torque", "torque_mpc": "torque"}
+CONTROLLER_ACTUATION = {"joint_pid": "position", "joint_mpc": "position", "torque_ctc": "torque", "torque_mpc": "torque",
+                        "learned_mppi": "torque"}
 
 
 def controller_kind(ctrl_cfg: dict) -> str:
@@ -201,6 +203,9 @@ def build_controller(ctrl_cfg: dict, engine: SimulationEngine, reference_preview
         return build_mpc(ctrl_cfg, engine, reference_preview)
     if kind == "torque_ctc":
         return build_ctc(ctrl_cfg, engine)
+    if kind == "learned_mppi":
+        from world_model.mppi import build_learned_mppi  # imported here: PyTorch is optional elsewhere
+        return build_learned_mppi(ctrl_cfg, engine, reference_preview)
     return build_torque_mpc(ctrl_cfg, engine, reference_preview)
 
 
@@ -224,8 +229,11 @@ class SimulationRunner:
     def __init__(self, config: dict):
         self.config = config
         actuation = CONTROLLER_ACTUATION[controller_kind(config["controller"])]
-        self.engine = SimulationEngine(config.get("environment", "table"), Panda(actuation=actuation),
-                                       config.get("environment_overrides"))
+        rob = config.get("robot") or {}  # optional gripper servo and contact-solver settings (as pick_place.yaml)
+        self.engine = SimulationEngine(config.get("environment", "table"), Panda(
+            actuation=actuation, gripper_stiffness=rob.get("gripper_stiffness"), gripper_damping=rob.get("gripper_damping")),
+            config.get("environment_overrides"))
+        apply_physics(self.engine.model, config.get("physics"))
         mismatch = config.get("controller_model", {})
         if mismatch:  # model-mismatch experiment: controllers get a wrong model, the plant stays exact
             self.engine.controller_model = self.engine.perturbed_model(mass_scale=mismatch.get("mass_scale", 1.0))

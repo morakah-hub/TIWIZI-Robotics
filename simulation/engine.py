@@ -72,6 +72,20 @@ def build_spec(environment: str, robot: Panda, overrides: dict | None = None) ->
     return env
 
 
+def apply_physics(model: mujoco.MjModel, physics: dict | None) -> None:
+    """Contact-solver options of the plant (and of every model copied from it), from cfg["physics"]."""
+    physics = physics or {}
+    for key in ("cone", "impratio", "noslip_iterations", "timestep"):
+        if key in physics:
+            value = physics[key]
+            if key == "cone":
+                value = {"pyramidal": mujoco.mjtCone.mjCONE_PYRAMIDAL, "elliptic": mujoco.mjtCone.mjCONE_ELLIPTIC}[value]
+            setattr(model.opt, key, value)
+    if "friction_scale" in physics:  # sensitivity check: sliding friction of every geom (plant only)
+        model.geom_friction[:, 0] *= float(physics["friction_scale"])
+
+
+
 class SimulationEngine:
     """Owns MjModel/MjData and exposes robot-level state and actuation."""
 
