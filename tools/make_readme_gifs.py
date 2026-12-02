@@ -33,6 +33,10 @@ GIFS = {
     "negative_control_weak_grip.gif": ("results/video/v0.6_pick_place.webp", [(350, 426)], 1, 1.0, 2.0, 600),
     # v0.8 A/B demo: same physical change, different work order (the MP4 already plays at 2x)
     "recovery_ab_decision.gif": ("results/v0.8/video/v0.8_demo.mp4", [(13.0, 27.0)], 2, 2.0, 1.5, 720),
+    # v0.9 ghost: learned model (blue) vs MuJoCo (solid), 1 s open-loop windows; pick-and-place clip
+    # (render: python -m world_model.render --model checkpoints\wm_big_h10\model.pt --window 50
+    #  --output results\v0.9\wm_big_h10\ghost_1s.webp)
+    "world_model_ghost.gif": ("results/v0.9/wm_big_h10/ghost_1s.webp", [(2, 327)], 3, 2.0, 1.0, 600),
 }
 
 

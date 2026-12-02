@@ -10,6 +10,10 @@ Measurements: the arm state (q, qd) comes from compute(); finger positions and t
 an observer callable (known world, as in v0.6). In scenes without the box, a box resting on the table
 is assumed (in the training distribution, and far from the arm).
 
+Offset-free option (`bias_filter` > 0), the learned-model analogue of the v0.4 disturbance observer: after
+each 20 ms step the measured arm state is compared with the model's prediction for the action that was
+applied; the filtered difference (joint positions and velocities only) is added to every imagined step.
+
 At the first update the plan is initialized with the learned model's own holding torque (found by
 gradient descent on the model: the torque for which it predicts no motion), then refined with extra
 MPPI iterations.
@@ -35,7 +39,8 @@ class LearnedMPPIController(Controller):
     def __init__(self, model: WorldModel, tau_limits, control_period: float = 0.02, physics_dt: float = 0.002,
                  samples: int = 256, horizon: int = 25, noise_fraction: float = 0.06, temperature: float = 1.0,
                  iterations: int = 1, warmup_iterations: int = 8, weights: dict | None = None,
-                 reference_preview=None, observer=None, gripper: float = 1.0, seed: int = 0):
+                 reference_preview=None, observer=None, gripper: float = 1.0, seed: int = 0,
+                 bias_filter: float = 0.0):
         self.model = model
         self.device = next(model.parameters()).device
         self.tau_lim = np.asarray(tau_limits, float)
@@ -48,10 +53,14 @@ class LearnedMPPIController(Controller):
         self.w = {k: float(v) for k, v in w.items()}
         self.reference_preview, self.observer, self.gripper = reference_preview, observer, gripper
         self.gen = torch.Generator(device=self.device).manual_seed(seed)
+        self.bias_filter = float(bias_filter)
+        self._arm = torch.zeros(STATE_DIM, dtype=torch.bool, device=self.device)
+        self._arm[Q], self._arm[QD] = True, True
         self.reset()
 
     def reset(self) -> None:
         self._step, self._plan, self._command, self._last = 0, None, np.zeros(7), None
+        self._bias, self._predicted = None, None
         self.update_times: list[float] = []
         self.using_fallback = False
 
@@ -110,6 +119,8 @@ class LearnedMPPIController(Controller):
         cost = torch.zeros(E, K // E, device=self.device)
         for k in range(H):
             s = self.model.step(s, A[:, :, k])
+            if self._bias is not None:
+                s = s + self._bias
             cost += self.w["position"] * ((s[..., Q] - rq[k]) ** 2).sum(-1)
             cost += self.w["velocity"] * ((s[..., QD] - rqd[k]) ** 2).sum(-1)
         cost = cost.view(K)
@@ -127,6 +138,12 @@ class LearnedMPPIController(Controller):
         start = time.perf_counter()
         x0 = torch.as_tensor(self._full_state(q, qd), dtype=torch.float32, device=self.device)
         rq, rqd = self._references(t, q_ref, qd_ref)
+        if self.bias_filter > 0:
+            if self._bias is None:
+                self._bias = torch.zeros(STATE_DIM, device=self.device)
+            if self._predicted is not None:  # prediction error of the last step, arm entries only
+                err = torch.where(self._arm, x0 - self._predicted, torch.zeros_like(x0))
+                self._bias = self._bias + self.bias_filter * (err - self._bias)
         iters = self.iterations
         if self._plan is None:
             hold = self.holding_torque(x0)
@@ -139,6 +156,11 @@ class LearnedMPPIController(Controller):
             self._plan, self.last_cost = self._iterate(x0, self._plan, rq, rqd)
         self._last = self._plan[0].clone()
         self._command = self._plan[0].cpu().numpy() * self.tau_lim
+        if self.bias_filter > 0:  # what the model (with the current bias) expects this command to do
+            with torch.no_grad():
+                a = torch.cat([self._plan[0], torch.tensor([self.gripper], device=self.device)])
+                nxt = self.model.step(x0.expand(self.model.members, 1, -1), a.expand(self.model.members, 1, -1)).mean(0)[0]
+                self._predicted = nxt + self._bias
         self.update_times.append(time.perf_counter() - start)
 
     def compute(self, q, qd, q_ref, qd_ref, dt, t=None, qdd_ref=None):

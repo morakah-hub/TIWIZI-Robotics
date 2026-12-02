@@ -185,6 +185,33 @@ def test_mppi_returns_finite_torques_within_limits(tiny_model, sample):
     assert c.stats()["updates"] == 2  # one update per 20 ms (10 physics steps)
 
 
+def test_mppi_bias_is_the_filtered_prediction_error_on_arm_entries(tiny_model, sample):
+    """bias_filter: after a step, bias += alpha * (measured - predicted), arm q/qd entries only."""
+    from world_model.mppi import LearnedMPPIController
+    m = WorldModel.load(tiny_model)
+    lim = np.array([87.0] * 4 + [12.0] * 3)
+    s = sample["episodes"][0]["states"][10].astype(float)
+    c = LearnedMPPIController(m, lim, samples=10, horizon=3, warmup_iterations=0, observer=lambda: s, bias_filter=0.5)
+    c.compute(s[Q], s[QD], s[Q], np.zeros(7), 0.002, t=0.0)
+    assert torch.count_nonzero(c._bias) == 0
+    predicted = c._predicted.clone()
+    for k in range(1, 11):
+        c.compute(s[Q], s[QD], s[Q], np.zeros(7), 0.002, t=k * 0.002)
+    err = torch.as_tensor(s, dtype=torch.float32) - predicted
+    expected = torch.zeros_like(err)
+    expected[Q], expected[QD] = 0.5 * err[Q], 0.5 * err[QD]
+    torch.testing.assert_close(c._bias, expected, atol=1e-5, rtol=1e-4)
+
+
+def test_compare_uses_the_training_plant(wm, tiny_model):
+    from world_model.compare import make_config
+    from simulation.runner import SimulationRunner
+    cfg = make_config("torque_ctc", [{"name": "t", "position": [0.5, 0.0, 0.7]}], wm, tiny_model)
+    r = SimulationRunner(cfg)
+    assert r.engine.model.opt.cone == mujoco.mjtCone.mjCONE_ELLIPTIC
+    assert r.engine.model.opt.impratio == pytest.approx(float(wm["base"]["physics"]["impratio"]))
+
+
 def test_learned_mppi_is_a_runner_controller(tiny_model, wm):
     from world_model.compare import make_config
     from simulation.runner import SimulationRunner

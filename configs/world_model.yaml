@@ -59,10 +59,15 @@ evaluate:
   starts_per_episode: 4
 
 mppi:
-  samples: 256
-  horizon: 25                 # steps (0.5 s, as the torque MPC)
-  noise_fraction: 0.06        # sampling std / torque limit
-  temperature: 1.0
-  iterations: 1
+  # Tuned by hand on 2 reach targets (compare.py seed 0; docs/research/v0.9-compare.json) and evaluated on other seeds.
+  # The first settings (256 samples, 0.5 s horizon, temperature 1.0) missed the target by 1.39 m: with the
+  # temperature at the mean cost the sample weights were nearly uniform. Beyond ~0.5 s the model's open-loop
+  # error grows quickly (docs/research/v0.9-results.md), so a short horizon works better.
+  samples: 2048
+  horizon: 10                 # steps (0.2 s)
+  noise_fraction: 0.02        # sampling std / torque limit
+  temperature: 0.05           # x mean cost above the best sample
+  iterations: 3
   warmup_iterations: 8        # extra iterations at the first update
+  bias_filter: 0.0            # > 0: offset-free correction from the last prediction error (world_model/mppi.py)
   weights: {position: 1.0e+4, velocity: 1.0e+2, effort: 1.0, smooth: 10.0}

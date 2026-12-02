@@ -23,7 +23,7 @@ import torch
 
 from tools import render_demo_video as base
 from world_model.collect import ROOT, load_wm_config, make_plant
-from world_model.evaluate import EEKinematics, held_out
+from world_model.evaluate import EEKinematics, dataset_path, held_out
 from world_model.model import WorldModel, pick_device
 from world_model.state import BP, Q, StateIO
 
@@ -103,7 +103,7 @@ def main() -> None:
     wm = load_wm_config(args.config)
     dev = pick_device(args.device)
     model = WorldModel.load(args.model, dev)
-    eps = held_out(model, Path(model.extra["data"]))
+    eps = held_out(model, dataset_path(model))
     out = Path(args.output or ROOT / "results" / "v0.9" / Path(args.model).parent.name / "ghost.webp")
     out.parent.mkdir(parents=True, exist_ok=True)
     base.VERSION = "v0.9"

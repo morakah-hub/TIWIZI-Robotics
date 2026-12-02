@@ -51,6 +51,15 @@ class EEKinematics:
         return out
 
 
+def dataset_path(model: WorldModel) -> Path:
+    """The model's training data: stored relative to the repository (older models: an absolute path from the
+    training machine, found here by file name under datasets/)."""
+    p = Path(model.extra["data"].replace("\\", "/"))
+    if not p.is_absolute():
+        return ROOT / p
+    return p if p.exists() else ROOT / "datasets" / p.name
+
+
 def held_out(model: WorldModel, data_path: Path) -> list[dict]:
     eps = load_dataset(data_path)["episodes"]
     return [eps[i] for i in model.extra["held_out_episodes"]]
@@ -164,10 +173,11 @@ def plot(res: dict, path: Path, title: str) -> None:
 def evaluate(model_path: Path, wm: dict, device: str = "auto", out_dir: Path | None = None) -> dict:
     dev = pick_device(device)
     model = WorldModel.load(model_path, dev)
-    data = Path(model.extra["data"])
+    data = dataset_path(model)
     eps = held_out(model, data)
     res = rollout_errors(model, eps, wm, dev)
-    out = {"model": str(model_path), "data": str(data), "held_out_episodes": len(eps),
+    out = {"model": model_path.name if not model_path.is_relative_to(ROOT) else str(model_path.relative_to(ROOT)),
+           "data": str(data.relative_to(ROOT)) if data.is_relative_to(ROOT) else data.name, "held_out_episodes": len(eps),
            "train": {k: model.extra.get(k) for k in ("multistep", "epochs", "train_s", "device")},
            "one_step": one_step_errors(model, eps, dev),
            **{k: v for k, v in res.items() if not k.startswith("_")}}

@@ -93,6 +93,8 @@ def main() -> None:
     p.add_argument("--model", required=True)
     p.add_argument("--config", default=str(ROOT / "configs" / "world_model.yaml"))
     p.add_argument("--seeds", type=int, default=5)
+    p.add_argument("--first-seed", type=int, default=10,
+                   help="seeds first-seed .. first-seed + seeds - 1 (the MPPI settings were tuned on seed 0)")
     p.add_argument("--targets", type=int, default=3)
     p.add_argument("--success-mm", type=float, default=5.0)
     p.add_argument("--controllers", nargs="+", default=list(CONTROLLERS))
@@ -107,7 +109,7 @@ def main() -> None:
         wm["mppi"][key] = yaml.safe_load(value)
     model_path = Path(args.model).resolve()
     rows = []
-    for seed in range(args.seeds):
+    for seed in range(args.first_seed, args.first_seed + args.seeds):
         targets = random_targets(1000 + seed, args.targets)
         for kind in args.controllers:
             r = run_one(kind, targets, wm, model_path, args.success_mm, args.device)
