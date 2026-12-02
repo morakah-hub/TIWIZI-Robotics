@@ -1,0 +1,37 @@
+# v0.8: milestone 1's persistent goal-conditioned episodes in the rail scene, with the milestone 2 recipe wired in.
+#
+#   .\.venv\Scripts\python.exe recovery.py --config configs\recovery_rail.yaml --batch --jobs 2
+#
+# The coworker can slide the placed part into the slot 3.4 mm from the rail (the dev_2 pose), where the
+# ordinary grasp cannot be planned. "goal_aware+recipe" then runs the frozen recipe from the current state;
+# "goal_aware" (no recipe) can only retry the ordinary grasp. Direct grasps and already-satisfied goals stay in.
+
+extends: skills.yaml
+
+recovery:
+  horizon: 45.0          # s: one recipe repair (~21 s) must fit after the coworker's move
+  order_time: 2.0
+  max_jobs: 3
+  min_job_time: 13.0
+  stable_window: 1.0
+  record_every: 5
+  change_threshold: 0.002
+
+recipe: results/v0.8/skills/recipe.json     # loaded in each episode's process; discovery is off
+
+fixture: {rail_center: [0.45, 0.20], rail_yaw_deg: 0.0}   # the dev_2 rail pose
+
+methods: [one_pass, repeat_on_change, goal_aware, goal_aware+recipe]
+
+layouts:
+  - {name: R1, object: [0.55, -0.05], A: [0.45, -0.20], B: [0.45, -0.05], slot: [0.46365, 0.16164], seed: 0}
+  - {name: R2, object: [0.60, 0.00], A: [0.40, -0.15], B: [0.55, -0.15], slot: [0.46365, 0.16164], seed: 1}
+
+interventions:
+  none: []
+  harmful_direct:  # out of tolerance in the open: the ordinary grasp works
+    - {kind: push, profile: half_sine, force: [-5.0, 0.0], duration: 0.35, height: 0.005, trigger: {after_job: 0, delay: 1.0}}
+  into_slot:       # the coworker slides the part into the slot next to the rail
+    - {kind: slide, to: slot, duration: 2.0, hold: 0.15, trigger: {after_job: 0, delay: 1.0}}
+
+batch_interventions: [none, harmful_direct, into_slot]

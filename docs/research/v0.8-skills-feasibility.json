@@ -1,0 +1,323 @@
+{
+ "note": "hand-designed; excluded from candidate selection",
+ "candidate": {
+  "slides": [
+   {
+    "kind": "slide",
+    "face": "-u",
+    "contact_offset": 0.025,
+    "distance": 0.12,
+    "hand": "along_face",
+    "height": 0.028
+   }
+  ],
+  "grasp_yaw_rel_deg": 90.0
+ },
+ "results": [
+  {
+   "setup": "dev_1",
+   "candidate": {
+    "slides": [
+     {
+      "kind": "slide",
+      "face": "-u",
+      "contact_offset": 0.025,
+      "distance": 0.12,
+      "hand": "along_face",
+      "height": 0.028
+     }
+    ],
+    "grasp_yaw_rel_deg": 90.0
+   },
+   "start_digest": "be32440a597beedae02629ddd9eb35fdb156137307c3d2adfb4504253d6eeff7",
+   "start_state_matches": null,
+   "success": false,
+   "failure_stage": "slide_descend",
+   "failure_reason": "Cartesian line not collision-free: vertex 14: within clearance (18.9 mm < 20 mm): fixture-left_finger",
+   "forbidden_contact_steps": 0,
+   "forbidden_events": [],
+   "placement_error_mm": null,
+   "sim_time_s": 1.298000000000001,
+   "wall_time_s": 0.42532069399976535,
+   "box_start": {
+    "position": [
+     0.40774325228440644,
+     0.21837243571439552,
+     0.43000000000000005
+    ],
+    "yaw_deg": 105.00000000000001,
+    "tilt_deg": 0.0
+   },
+   "goal_distance_start_mm": 420.50104362902044,
+   "slides": [
+    {
+     "index": 0,
+     "action": {
+      "kind": "slide",
+      "face": "-u",
+      "contact_offset": 0.025,
+      "distance": 0.12,
+      "hand": "along_face",
+      "height": 0.028
+     },
+     "geometry": {
+      "normal": [
+       0.25881904510252074,
+       -0.9659258262890683
+      ],
+      "tangent": [
+       -0.9659258262890683,
+       -0.25881904510252074
+      ],
+      "hand": "along_face",
+      "contact": [
+       0.39006558275474273,
+       0.1877538139296058,
+       0.42800000000000005
+      ],
+      "standoff": [
+       0.396665468404857,
+       0.16312270535923457,
+       0.42800000000000005
+      ],
+      "end": [
+       0.3617248973160167,
+       0.29352269190825875,
+       0.42800000000000005
+      ],
+      "hand_yaw_deg": 14.999999999999982,
+      "face_alignment": 0.9659258262890682
+     },
+     "box_before": {
+      "position": [
+       0.40774325228440644,
+       0.21837243571439552,
+       0.43000000000000005
+      ],
+      "yaw_deg": 105.00000000000001,
+      "tilt_deg": 0.0
+     },
+     "goal_distance_before_mm": 420.50104362902044,
+     "t_start": 0.0,
+     "outcome": "rejected",
+     "failure": "slide_descend: Cartesian line not collision-free: vertex 14: within clearance (18.9 mm < 20 mm): fixture-left_finger",
+     "box_after": {
+      "position": [
+       0.407743252272638,
+       0.2183724356882004,
+       0.42989224457978403
+      ],
+      "yaw_deg": 105.00000000000001,
+      "tilt_deg": 0.0
+     },
+     "goal_distance_after_mm": 420.5010436041405,
+     "moved_mm": 0.10775542021601962,
+     "t_end": 1.298000000000001
+    }
+   ],
+   "planning": [
+    {
+     "phase": "slide_approach",
+     "kind": "rrt",
+     "success": true,
+     "status": "success",
+     "reason": "",
+     "wall_s": 0.21733321200008504,
+     "vertices": 2,
+     "length_rad": 1.6143354865616475,
+     "duration_s": 1.0202656102841166
+    },
+    {
+     "phase": "slide_descend",
+     "kind": "line",
+     "duration_s": 1.5,
+     "limited_by": "requested",
+     "max_dev_mm": 0.024691144337240963,
+     "max_rot_deg": 0.0611435914416577,
+     "collision_free": false,
+     "reason": "vertex 14: within clearance (18.9 mm < 20 mm): fixture-left_finger"
+    }
+   ],
+   "n_slides": 1,
+   "rejections": [
+    {
+     "phase": "slide_descend",
+     "mode": "slide_near",
+     "worst_violation_mm": -5.637032313903556,
+     "violating_pair": "fixture-left_finger",
+     "min_fixture_clearance_mm": 14.362850979525987
+    }
+   ],
+   "slides_completed": 0,
+   "physical_failure": false,
+   "prefix_grasp_feasible_after": null,
+   "prefix_clearance_mm": null,
+   "score": 0.0
+  },
+  {
+   "setup": "dev_2",
+   "candidate": {
+    "slides": [
+     {
+      "kind": "slide",
+      "face": "-u",
+      "contact_offset": 0.025,
+      "distance": 0.12,
+      "hand": "along_face",
+      "height": 0.028
+     }
+    ],
+    "grasp_yaw_rel_deg": 90.0
+   },
+   "start_digest": "9b5ef24abe44714cca2a4e1e12a75262b804717e5a28504f48b647cc8c5fd0a4",
+   "start_state_matches": null,
+   "success": true,
+   "failure_stage": null,
+   "failure_reason": null,
+   "forbidden_contact_steps": 0,
+   "forbidden_events": [],
+   "placement_error_mm": 3.0026797992837904,
+   "sim_time_s": 20.45599999999954,
+   "wall_time_s": 5.099331473000348,
+   "box_start": {
+    "position": [
+     0.46364995317549046,
+     0.16163861774650828,
+     0.43000000000000005
+    ],
+    "yaw_deg": 0.0,
+    "tilt_deg": 0.0
+   },
+   "goal_distance_start_mm": 361.8961329819624,
+   "slides": [
+    {
+     "index": 0,
+     "action": {
+      "kind": "slide",
+      "face": "-u",
+      "contact_offset": 0.025,
+      "distance": 0.12,
+      "hand": "along_face",
+      "height": 0.028
+     },
+     "geometry": {
+      "normal": [
+       -1.0,
+       -0.0
+      ],
+      "tangent": [
+       -0.0,
+       -1.0
+      ],
+      "hand": "along_face",
+      "contact": [
+       0.43864995317549044,
+       0.1366386177465083,
+       0.42800000000000005
+      ],
+      "standoff": [
+       0.4131499531754904,
+       0.1366386177465083,
+       0.42800000000000005
+      ],
+      "end": [
+       0.5481499531754904,
+       0.1366386177465083,
+       0.42800000000000005
+      ],
+      "hand_yaw_deg": -90.0,
+      "face_alignment": 1.0
+     },
+     "box_before": {
+      "position": [
+       0.46364995317549046,
+       0.16163861774650828,
+       0.43000000000000005
+      ],
+      "yaw_deg": 0.0,
+      "tilt_deg": 0.0
+     },
+     "goal_distance_before_mm": 361.8961329819624,
+     "t_start": 0.0,
+     "box_after": {
+      "position": [
+       0.5794026020210928,
+       0.16403555951559456,
+       0.429892244579784
+      ],
+      "yaw_deg": 5.006747435946253,
+      "tilt_deg": 2.2588727439225506e-06
+     },
+     "goal_distance_after_mm": 386.3507758522834,
+     "moved_mm": 115.77751360194392,
+     "t_end": 8.945999999999657,
+     "outcome": "done",
+     "grasp_after": {
+      "feasible": true,
+      "checks": [
+       {
+        "yaw_rel_deg": 0.0,
+        "feasible": true,
+        "plan_wall_s": 0.2585725349999848,
+        "clearance_to_fixture_mm": 25.72881540807661,
+        "stage": "descend",
+        "kind": null,
+        "reason": ""
+       },
+       {
+        "yaw_rel_deg": 90.0,
+        "feasible": true,
+        "plan_wall_s": 0.37470122100012304,
+        "clearance_to_fixture_mm": 56.14448209438578,
+        "stage": "descend",
+        "kind": null,
+        "reason": ""
+       }
+      ],
+      "clearance_mm": 56.14448209438578
+     }
+    }
+   ],
+   "planning": [
+    {
+     "phase": "transport",
+     "kind": "rrt",
+     "success": true,
+     "status": "success",
+     "reason": "",
+     "wall_s": 0.5460802009997678,
+     "vertices": 2,
+     "length_rad": 1.1546790995161502,
+     "duration_s": 1.0
+    },
+    {
+     "phase": "lower",
+     "kind": "line",
+     "duration_s": 1.5,
+     "limited_by": "requested",
+     "max_dev_mm": 0.013528376609810579,
+     "max_rot_deg": 0.03315535208639567,
+     "collision_free": true,
+     "reason": ""
+    },
+    {
+     "phase": "retreat",
+     "kind": "line",
+     "duration_s": 1.5,
+     "limited_by": "requested",
+     "max_dev_mm": 0.0150334736466262,
+     "max_rot_deg": 0.030143585125839343,
+     "collision_free": true,
+     "reason": ""
+    }
+   ],
+   "n_slides": 1,
+   "rejections": [],
+   "slides_completed": 1,
+   "physical_failure": false,
+   "prefix_grasp_feasible_after": 1,
+   "prefix_clearance_mm": 56.14448209438578,
+   "score": 879.5440000000004
+  }
+ ]
+}

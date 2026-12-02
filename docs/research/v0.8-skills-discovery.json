@@ -1,0 +1,425 @@
+{
+ "summaries": [
+  {
+   "setup": "dev_1",
+   "trials": 104,
+   "best": {
+    "setup": "dev_1",
+    "candidate": {
+     "slides": [
+      {
+       "kind": "slide",
+       "face": "+u",
+       "contact_offset": -0.010191382653545748,
+       "distance": 0.11004638831952807,
+       "hand": "across_face",
+       "height": 0.027393587133984636
+      },
+      {
+       "kind": "slide",
+       "face": "-u",
+       "contact_offset": -0.025,
+       "distance": 0.07686800477273403,
+       "hand": "across_face",
+       "height": 0.026400435515043414
+      }
+     ],
+     "grasp_yaw_rel_deg": 30.0,
+     "origin": "refine of #54"
+    },
+    "start_digest": "be32440a597beedae02629ddd9eb35fdb156137307c3d2adfb4504253d6eeff7",
+    "start_state_matches": true,
+    "success": false,
+    "failure_stage": "slide_descend",
+    "failure_reason": "Cartesian line not collision-free: vertex 17: within clearance (4.9 mm < 20 mm): object-hand",
+    "forbidden_contact_steps": 0,
+    "forbidden_events": [],
+    "placement_error_mm": null,
+    "sim_time_s": 1.9460000000000015,
+    "wall_time_s": 0.47287050300019473,
+    "box_start": {
+     "position": [
+      0.40774325228440644,
+      0.21837243571439552,
+      0.43000000000000005
+     ],
+     "yaw_deg": 105.00000000000001,
+     "tilt_deg": 0.0
+    },
+    "goal_distance_start_mm": 420.50104362902044,
+    "slides": [
+     {
+      "index": 0,
+      "action": {
+       "kind": "slide",
+       "face": "+u",
+       "contact_offset": -0.010191382653545748,
+       "distance": 0.11004638831952807,
+       "hand": "across_face",
+       "height": 0.027393587133984636
+      },
+      "geometry": {
+       "normal": [
+        -0.25881904510252074,
+        0.9659258262890683
+       ],
+       "tangent": [
+        -0.9659258262890683,
+        -0.25881904510252074
+       ],
+       "hand": "across_face",
+       "contact_offset": -0.010191382653545748,
+       "contact": [
+        0.41111689586749767,
+        0.24515830529828733,
+        0.4273935871339847
+       ],
+       "standoff": [
+        0.39887475503414843,
+        0.2908465968817603,
+        0.4273935871339847
+       ],
+       "end": [
+        0.4312391418525277,
+        0.1700610609197564,
+        0.4273935871339847
+       ],
+       "hand_yaw_deg": -74.99999999999999,
+       "face_alignment": 0.9659258262890682
+      },
+      "box_before": {
+       "position": [
+        0.40774325228440644,
+        0.21837243571439552,
+        0.43000000000000005
+       ],
+       "yaw_deg": 105.00000000000001,
+       "tilt_deg": 0.0
+      },
+      "goal_distance_before_mm": 420.50104362902044,
+      "t_start": 0.0,
+      "outcome": "rejected",
+      "failure": "slide_descend: Cartesian line not collision-free: vertex 17: within clearance (4.9 mm < 20 mm): object-hand",
+      "box_after": {
+       "position": [
+        0.40774325226204455,
+        0.21837243566461964,
+        0.42989224457978403
+       ],
+       "yaw_deg": 105.00000000000001,
+       "tilt_deg": 0.0
+      },
+      "goal_distance_after_mm": 420.5010435817437,
+      "moved_mm": 0.10775542021602963,
+      "t_end": 1.9460000000000015
+     }
+    ],
+    "planning": [
+     {
+      "phase": "slide_approach",
+      "kind": "rrt",
+      "success": true,
+      "status": "success",
+      "reason": "",
+      "wall_s": 0.24699504899990643,
+      "vertices": 2,
+      "length_rad": 2.564406730055611,
+      "duration_s": 1.669824774682859
+     },
+     {
+      "phase": "slide_descend",
+      "kind": "line",
+      "duration_s": 1.5,
+      "limited_by": "requested",
+      "max_dev_mm": 0.021935894814605134,
+      "max_rot_deg": 0.042905047145921076,
+      "collision_free": false,
+      "reason": "vertex 17: within clearance (4.9 mm < 20 mm): object-hand"
+     }
+    ],
+    "n_slides": 2,
+    "rejections": [
+     {
+      "phase": "slide_descend",
+      "mode": "slide_near",
+      "worst_violation_mm": -0.06444670772582597,
+      "violating_pair": "object-hand",
+      "min_fixture_clearance_mm": 25.393549740500983
+     }
+    ],
+    "slides_completed": 0,
+    "physical_failure": false,
+    "prefix_grasp_feasible_after": null,
+    "prefix_clearance_mm": null,
+    "score": 0.0,
+    "trial": 73,
+    "stage": "refine3",
+    "kind": "geometric",
+    "shaped_score": 9.983888323068545
+   },
+   "successes": 0,
+   "by_kind": {
+    "geometric": 104
+   }
+  },
+  {
+   "setup": "dev_2",
+   "trials": 104,
+   "best": {
+    "setup": "dev_2",
+    "candidate": {
+     "slides": [
+      {
+       "kind": "slide",
+       "maneuver": "far_edge",
+       "face": "-u",
+       "contact": "far_edge",
+       "edge_margin": 0.0,
+       "contact_offset": 0.0,
+       "hand": "along_face",
+       "distance": 0.11088238295333358,
+       "height": 0.02756487628343206
+      }
+     ],
+     "grasp_yaw_rel_deg": 90.0,
+     "origin": "refine of #10"
+    },
+    "start_digest": "9b5ef24abe44714cca2a4e1e12a75262b804717e5a28504f48b647cc8c5fd0a4",
+    "start_state_matches": true,
+    "success": true,
+    "failure_stage": null,
+    "failure_reason": null,
+    "forbidden_contact_steps": 0,
+    "forbidden_events": [],
+    "placement_error_mm": 2.9335513299800993,
+    "sim_time_s": 20.447999999999546,
+    "wall_time_s": 4.798368035000294,
+    "box_start": {
+     "position": [
+      0.46364995317549046,
+      0.16163861774650828,
+      0.43000000000000005
+     ],
+     "yaw_deg": 0.0,
+     "tilt_deg": 0.0
+    },
+    "goal_distance_start_mm": 361.8961329819624,
+    "slides": [
+     {
+      "index": 0,
+      "action": {
+       "kind": "slide",
+       "maneuver": "far_edge",
+       "face": "-u",
+       "contact": "far_edge",
+       "edge_margin": 0.0,
+       "contact_offset": 0.0,
+       "hand": "along_face",
+       "distance": 0.11088238295333358,
+       "height": 0.02756487628343206
+      },
+      "geometry": {
+       "normal": [
+        -1.0,
+        -0.0
+       ],
+       "tangent": [
+        -0.0,
+        -1.0
+       ],
+       "hand": "along_face",
+       "contact_offset": 0.025,
+       "contact": [
+        0.43864995317549044,
+        0.1366386177465083,
+        0.4275648762834321
+       ],
+       "standoff": [
+        0.4131499531754904,
+        0.1366386177465083,
+        0.4275648762834321
+       ],
+       "end": [
+        0.5390323361288241,
+        0.1366386177465083,
+        0.4275648762834321
+       ],
+       "hand_yaw_deg": -90.0,
+       "face_alignment": 1.0
+      },
+      "box_before": {
+       "position": [
+        0.46364995317549046,
+        0.16163861774650828,
+        0.43000000000000005
+       ],
+       "yaw_deg": 0.0,
+       "tilt_deg": 0.0
+      },
+      "goal_distance_before_mm": 361.8961329819624,
+      "t_start": 0.0,
+      "box_after": {
+       "position": [
+        0.5705269877387842,
+        0.16377348059741842,
+        0.4298922445797841
+       ],
+       "yaw_deg": 4.300089871607511,
+       "tilt_deg": 3.078324659199975e-06
+      },
+      "goal_distance_after_mm": 383.22043259636536,
+      "moved_mm": 106.89840863018618,
+      "t_end": 8.945999999999657,
+      "outcome": "done",
+      "grasp_after": {
+       "feasible": true,
+       "checks": [
+        {
+         "yaw_rel_deg": 0.0,
+         "feasible": true,
+         "plan_wall_s": 0.17326633199991193,
+         "clearance_to_fixture_mm": 22.031023770169224,
+         "stage": "descend",
+         "kind": null,
+         "reason": ""
+        },
+        {
+         "yaw_rel_deg": 90.0,
+         "feasible": true,
+         "plan_wall_s": 0.3309726749998845,
+         "clearance_to_fixture_mm": 47.960682046361256,
+         "stage": "descend",
+         "kind": null,
+         "reason": ""
+        }
+       ],
+       "clearance_mm": 47.960682046361256
+      }
+     }
+    ],
+    "planning": [
+     {
+      "phase": "transport",
+      "kind": "rrt",
+      "success": true,
+      "status": "success",
+      "reason": "",
+      "wall_s": 0.5062182120000216,
+      "vertices": 2,
+      "length_rad": 1.070330775393896,
+      "duration_s": 1.0
+     },
+     {
+      "phase": "lower",
+      "kind": "line",
+      "duration_s": 1.5,
+      "limited_by": "requested",
+      "max_dev_mm": 0.004652800233727132,
+      "max_rot_deg": 0.03292388781634532,
+      "collision_free": true,
+      "reason": ""
+     },
+     {
+      "phase": "retreat",
+      "kind": "line",
+      "duration_s": 1.5,
+      "limited_by": "requested",
+      "max_dev_mm": 0.007106516015838664,
+      "max_rot_deg": 0.009233595932240445,
+      "collision_free": true,
+      "reason": ""
+     }
+    ],
+    "n_slides": 1,
+    "rejections": [],
+    "slides_completed": 1,
+    "physical_failure": false,
+    "prefix_grasp_feasible_after": 1,
+    "prefix_clearance_mm": 47.960682046361256,
+    "score": 879.5520000000005,
+    "trial": 37,
+    "stage": "refine1",
+    "kind": "success",
+    "shaped_score": 879.5520000000005
+   },
+   "successes": 2,
+   "by_kind": {
+    "contact": 11,
+    "geometric": 82,
+    "kinematic": 2,
+    "physical": 7,
+    "success": 2
+   }
+  }
+ ],
+ "cross_check": [
+  {
+   "candidate": {
+    "slides": [
+     {
+      "kind": "slide",
+      "maneuver": "far_edge",
+      "face": "-u",
+      "contact": "far_edge",
+      "edge_margin": 0.0,
+      "contact_offset": 0.0,
+      "hand": "along_face",
+      "distance": 0.11088238295333358,
+      "height": 0.02756487628343206
+     }
+    ],
+    "grasp_yaw_rel_deg": 90.0,
+    "origin": "refine of #10"
+   },
+   "dev_successes": 1,
+   "mean_sim_time_s": 10.872999999999774,
+   "results": [
+    {
+     "setup": "dev_1",
+     "success": false,
+     "failure_stage": "slide_descend",
+     "failure_reason": "Cartesian line not collision-free: vertex 14: within clearance (18.8 mm < 20 mm): fixture-left_finger",
+     "placement_error_mm": null
+    },
+    {
+     "setup": "dev_2",
+     "success": true,
+     "failure_stage": null,
+     "failure_reason": null,
+     "placement_error_mm": 2.9335513299800993
+    }
+   ]
+  }
+ ],
+ "recipe": {
+  "format": "robotics-lab-recipe/1",
+  "reference_frame": "fixture",
+  "convention": "fixture frame: origin = rail center on the table; v = horizontal rail normal pointing from the rail toward the box; u = along the rail toward the rail end nearer the box; z up. face = box face whose outward normal is closest to that fixture direction ('-v' faces the rail); the fingertips push into the face (box moves along -normal). contact_offset: m along the face from its center (+v for u faces, +u for v faces); contact = far_edge: the u-face edge farthest from the rail (offset = half-width - edge_margin). distance: m the fingertips travel past the face's initial position. hand: along_face | across_face (finger axis along the face or along the push). height: end-effector height above the table while pushing (m). grasp_yaw_rel_deg: grasp yaw relative to the box's own yaw.",
+  "actions": [
+   {
+    "kind": "slide",
+    "face": "-u",
+    "contact": "far_edge",
+    "edge_margin": 0.0,
+    "contact_offset": 0.0,
+    "distance": 0.11088238295333358,
+    "hand": "along_face",
+    "height": 0.02756487628343206
+   },
+   {
+    "kind": "grasp",
+    "yaw_rel_deg": 90.0
+   }
+  ],
+  "discovery_seed": 0,
+  "discovered_on": [
+   "dev_1",
+   "dev_2"
+  ],
+  "dev_successes": "1/2",
+  "discovery_trials": 210,
+  "heldout_sha256": "a557ea1524964b9137866bc9b2f72084b69829374fdd568c386fe5595edbd71f",
+  "summary": "-u@far-edge x111mm along h28 -> grasp +90deg"
+ },
+ "wall_s": 131.4301064000001
+}

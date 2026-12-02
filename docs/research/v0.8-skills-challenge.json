@@ -1,0 +1,2599 @@
+{
+ "sweep": [
+  {
+   "setup": {
+    "name": "sweep_00",
+    "rail_center": [
+     0.55,
+     0.12
+    ],
+    "rail_yaw_deg": 60.0,
+    "box_center": [
+     0.49602282561447036,
+     0.10876068663828437
+    ],
+    "box_yaw_deg": 60.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 0,
+    "mass": 0.4,
+    "gap_mm": 6.125947561513537,
+    "along_mm": -36.72211808510443,
+    "side": 1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.19117730800007848,
+    "clearance_to_fixture_mm": 22.15285542087122,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.19117730800007848,
+     "clearance_to_fixture_mm": 22.15285542087122,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.20476173499992,
+     "clearance_to_fixture_mm": 8.045959135411517,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (18.0 mm < 20 mm): right_finger-fixture"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.2648215659999096,
+     "clearance_to_fixture_mm": -3.859976567910872,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.46051631199998155,
+     "clearance_to_fixture_mm": -2.975429844110089,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.2 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.387518898000053,
+     "clearance_to_fixture_mm": -3.85423324838008,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": false,
+     "plan_wall_s": 0.2948528219999389,
+     "clearance_to_fixture_mm": -3.4016163349493342,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (15.2 mm < 20 mm): fixture-right_finger"
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_01",
+    "rail_center": [
+     0.5,
+     0.15
+    ],
+    "rail_yaw_deg": 90.0,
+    "box_center": [
+     0.5589609777530664,
+     0.1585308620613744
+    ],
+    "box_yaw_deg": 105.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 1,
+    "mass": 0.4,
+    "gap_mm": 18.342355968276713,
+    "along_mm": 8.530862061374394,
+    "side": -1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.3326561760000004,
+    "clearance_to_fixture_mm": 26.08444472969077,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.3326561760000004,
+     "clearance_to_fixture_mm": 26.08444472969077,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.44422291400019276,
+     "clearance_to_fixture_mm": 4.136199907130814,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (16.8 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.48405261900006735,
+     "clearance_to_fixture_mm": -3.844489697997944,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.3257273180001903,
+     "clearance_to_fixture_mm": -3.8358834420778263,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.27239949000022534,
+     "clearance_to_fixture_mm": 4.219729913717674,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (16.7 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": true,
+     "plan_wall_s": 0.24404050599991933,
+     "clearance_to_fixture_mm": 26.077364841596413,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0,
+    150.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_02",
+    "rail_center": [
+     0.45,
+     0.2
+    ],
+    "rail_yaw_deg": 60.0,
+    "box_center": [
+     0.4112052254345455,
+     0.2515754750579667
+    ],
+    "box_yaw_deg": 75.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 2,
+    "mass": 0.4,
+    "gap_mm": 18.766376051967598,
+    "along_mm": 25.268284329722576,
+    "side": 1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.20451576300001761,
+    "clearance_to_fixture_mm": 26.482790544454346,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.20451576300001761,
+     "clearance_to_fixture_mm": 26.482790544454346,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.29154719300004217,
+     "clearance_to_fixture_mm": 4.517553982887059,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (17.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.2951808699999674,
+     "clearance_to_fixture_mm": -3.86076895899673,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.1 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.5576664769998843,
+     "clearance_to_fixture_mm": -3.831894043664072,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.2 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.37276925099990876,
+     "clearance_to_fixture_mm": 4.613619823832671,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (16.9 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": true,
+     "plan_wall_s": 0.39265692999993007,
+     "clearance_to_fixture_mm": 30.051892880411877,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0,
+    150.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_03",
+    "rail_center": [
+     0.45,
+     0.2
+    ],
+    "rail_yaw_deg": 90.0,
+    "box_center": [
+     0.40774325228440644,
+     0.21837243571439552
+    ],
+    "box_yaw_deg": 105.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 3,
+    "mass": 0.4,
+    "gap_mm": 1.6381259308038227,
+    "along_mm": 18.37243571439552,
+    "side": 1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": false,
+    "plan_wall_s": 0.3292927540001074,
+    "clearance_to_fixture_mm": 9.516674820682526,
+    "stage": "descend",
+    "kind": "geometric",
+    "reason": "vertex 17: within clearance (16.4 mm < 20 mm): right_finger-fixture"
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": false,
+     "plan_wall_s": 0.3292927540001074,
+     "clearance_to_fixture_mm": 9.516674820682526,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (16.4 mm < 20 mm): right_finger-fixture"
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.2543618519998745,
+     "clearance_to_fixture_mm": -3.8634848013175955,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.1 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.4549764050000249,
+     "clearance_to_fixture_mm": -3.8422727944761874,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.2 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.3280328990001635,
+     "clearance_to_fixture_mm": -3.841415413533611,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.27956077600015306,
+     "clearance_to_fixture_mm": -3.820029591159992,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": false,
+     "plan_wall_s": 0.21883296800001517,
+     "clearance_to_fixture_mm": 11.617187730203115,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 18: within clearance (16.4 mm < 20 mm): right_finger-fixture"
+    }
+   ],
+   "yaw_sweep_feasible": []
+  },
+  {
+   "setup": {
+    "name": "sweep_04",
+    "rail_center": [
+     0.5,
+     0.15
+    ],
+    "rail_yaw_deg": 90.0,
+    "box_center": [
+     0.45371223681526723,
+     0.13397695124299078
+    ],
+    "box_yaw_deg": 90.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 4,
+    "mass": 0.4,
+    "gap_mm": 11.287763184732743,
+    "along_mm": -16.023048757009217,
+    "side": 1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.2757117300000118,
+    "clearance_to_fixture_mm": 27.310427521320957,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.2757117300000118,
+     "clearance_to_fixture_mm": 27.310427521320957,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.27082760600001166,
+     "clearance_to_fixture_mm": 1.4852318228089518,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.9 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.4883410689999437,
+     "clearance_to_fixture_mm": -3.8443991162656066,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.2 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.38679496499980814,
+     "clearance_to_fixture_mm": -3.8535731856634836,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.3151408960000026,
+     "clearance_to_fixture_mm": -3.84669082957162,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": false,
+     "plan_wall_s": 0.2786877060000279,
+     "clearance_to_fixture_mm": 1.4612238353985905,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (15.9 mm < 20 mm): fixture-right_finger"
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_05",
+    "rail_center": [
+     0.45,
+     0.2
+    ],
+    "rail_yaw_deg": 0.0,
+    "box_center": [
+     0.46364995317549046,
+     0.16163861774650828
+    ],
+    "box_yaw_deg": 0.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 5,
+    "mass": 0.4,
+    "gap_mm": 3.361382253491715,
+    "along_mm": 13.649953175490424,
+    "side": -1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": false,
+    "plan_wall_s": 0.16279853799983357,
+    "clearance_to_fixture_mm": 19.404951536438897,
+    "stage": "descend",
+    "kind": "geometric",
+    "reason": "vertex 20: within clearance (19.9 mm < 20 mm): left_finger-fixture"
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": false,
+     "plan_wall_s": 0.16279853799983357,
+     "clearance_to_fixture_mm": 19.404951536438897,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 20: within clearance (19.9 mm < 20 mm): left_finger-fixture"
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.1533926040001461,
+     "clearance_to_fixture_mm": -3.8371386863237933,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.18409588899999108,
+     "clearance_to_fixture_mm": -3.8360020703402937,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.2853738199999043,
+     "clearance_to_fixture_mm": -2.975132679292447,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (15.3 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.27586745299981885,
+     "clearance_to_fixture_mm": -3.8190553913936554,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": false,
+     "plan_wall_s": 0.4524750219998168,
+     "clearance_to_fixture_mm": -3.6931980429280094,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.3 mm < 20 mm): fixture-left_finger"
+    }
+   ],
+   "yaw_sweep_feasible": []
+  },
+  {
+   "setup": {
+    "name": "sweep_06",
+    "rail_center": [
+     0.5,
+     0.15
+    ],
+    "rail_yaw_deg": 60.0,
+    "box_center": [
+     0.5622443968358936,
+     0.15999346717471613
+    ],
+    "box_yaw_deg": 75.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 6,
+    "mass": 0.4,
+    "gap_mm": 8.289873530975786,
+    "along_mm": 39.776794863136885,
+    "side": -1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.2138915079999606,
+    "clearance_to_fixture_mm": 26.016016903056116,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.2138915079999606,
+     "clearance_to_fixture_mm": 26.016016903056116,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.279635159999998,
+     "clearance_to_fixture_mm": 4.712052464432023,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (16.7 mm < 20 mm): left_finger-fixture"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.3239769490000981,
+     "clearance_to_fixture_mm": -3.8422821593375738,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.48132777399996485,
+     "clearance_to_fixture_mm": -3.844944315747445,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.2813348350000524,
+     "clearance_to_fixture_mm": -3.8152286796231007,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (15.2 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": false,
+     "plan_wall_s": 0.2512404520000473,
+     "clearance_to_fixture_mm": 16.120968844821565,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 19: within clearance (18.8 mm < 20 mm): fixture-left_finger"
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_07",
+    "rail_center": [
+     0.45,
+     0.2
+    ],
+    "rail_yaw_deg": 60.0,
+    "box_center": [
+     0.41079211459658505,
+     0.2400446464917036
+    ],
+    "box_yaw_deg": 75.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 7,
+    "mass": 0.4,
+    "gap_mm": 13.35872624908851,
+    "along_mm": 15.075738445675206,
+    "side": 1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.1923072070001126,
+    "clearance_to_fixture_mm": 21.12655879555694,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.1923072070001126,
+     "clearance_to_fixture_mm": 21.12655879555694,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.23108785300019008,
+     "clearance_to_fixture_mm": -0.682283822377906,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (15.4 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.2536134529998435,
+     "clearance_to_fixture_mm": -3.8616472400061497,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.1 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.5292380859998502,
+     "clearance_to_fixture_mm": -3.8118629074962995,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.2 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.29542007800000647,
+     "clearance_to_fixture_mm": -0.5781478020086249,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (15.4 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": true,
+     "plan_wall_s": 0.2729442529998778,
+     "clearance_to_fixture_mm": 21.879094158506085,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0,
+    150.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_08",
+    "rail_center": [
+     0.55,
+     0.12
+    ],
+    "rail_yaw_deg": 0.0,
+    "box_center": [
+     0.5520283457980582,
+     0.16970827846368755
+    ],
+    "box_yaw_deg": 0.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 8,
+    "mass": 0.4,
+    "gap_mm": 14.708278463687552,
+    "along_mm": 2.0283457980580692,
+    "side": 1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.15112035899983312,
+    "clearance_to_fixture_mm": 30.71114464904902,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.15112035899983312,
+     "clearance_to_fixture_mm": 30.71114464904902,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.18895764900003087,
+     "clearance_to_fixture_mm": 4.83257589322956,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (17.2 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.1821375069998794,
+     "clearance_to_fixture_mm": -3.8532540179694874,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.2754454840001017,
+     "clearance_to_fixture_mm": -3.856263648050806,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.2517110030000822,
+     "clearance_to_fixture_mm": -3.85825347063512,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": false,
+     "plan_wall_s": 0.40474841700006436,
+     "clearance_to_fixture_mm": 4.795686676125443,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (18.0 mm < 20 mm): fixture-right_finger"
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_09",
+    "rail_center": [
+     0.45,
+     0.2
+    ],
+    "rail_yaw_deg": 30.0,
+    "box_center": [
+     0.4536212824669668,
+     0.2631747173316551
+    ],
+    "box_yaw_deg": 30.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 9,
+    "mass": 0.4,
+    "gap_mm": 17.900268852631005,
+    "along_mm": 34.72348127649997,
+    "side": 1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.1553008010000667,
+    "clearance_to_fixture_mm": 33.89072371556101,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.1553008010000667,
+     "clearance_to_fixture_mm": 33.89072371556101,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.17329397299999982,
+     "clearance_to_fixture_mm": 7.94117490676783,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (18.8 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.2266484809999838,
+     "clearance_to_fixture_mm": -3.853523499155187,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.2203727329999765,
+     "clearance_to_fixture_mm": -3.858217803369424,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.3054510230001597,
+     "clearance_to_fixture_mm": -3.8303529326292702,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": false,
+     "plan_wall_s": 0.3692621729999246,
+     "clearance_to_fixture_mm": 16.016974507528648,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 18: within clearance (19.6 mm < 20 mm): right_finger-fixture"
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_10",
+    "rail_center": [
+     0.55,
+     0.12
+    ],
+    "rail_yaw_deg": 60.0,
+    "box_center": [
+     0.5172988923536725,
+     0.14759105695366762
+    ],
+    "box_yaw_deg": 60.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 10,
+    "mass": 0.4,
+    "gap_mm": 7.115518430442901,
+    "along_mm": 7.54400241597574,
+    "side": 1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.17072893800013844,
+    "clearance_to_fixture_mm": 23.12349311944149,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.17072893800013844,
+     "clearance_to_fixture_mm": 23.12349311944149,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.2108736239999871,
+     "clearance_to_fixture_mm": -2.532380780081374,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.23097706799990192,
+     "clearance_to_fixture_mm": -3.8591678381039167,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.4650722910000695,
+     "clearance_to_fixture_mm": -3.153120664370343,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.40073456000004626,
+     "clearance_to_fixture_mm": -3.854405128345784,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": false,
+     "plan_wall_s": 0.29954488099997434,
+     "clearance_to_fixture_mm": -2.482332945044898,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (15.3 mm < 20 mm): fixture-right_finger"
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_11",
+    "rail_center": [
+     0.55,
+     0.12
+    ],
+    "rail_yaw_deg": 30.0,
+    "box_center": [
+     0.5603638408180586,
+     0.05839451610690711
+    ],
+    "box_yaw_deg": 45.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 11,
+    "mass": 0.4,
+    "gap_mm": 17.915212688091053,
+    "along_mm": -21.82739251732962,
+    "side": -1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.15107237000006535,
+    "clearance_to_fixture_mm": 25.66096180369013,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.15107237000006535,
+     "clearance_to_fixture_mm": 25.66096180369013,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.20279091199995491,
+     "clearance_to_fixture_mm": 3.7243224764449137,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (16.6 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.23072703799994088,
+     "clearance_to_fixture_mm": -3.8476471422834173,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.5074912090001362,
+     "clearance_to_fixture_mm": -3.8121863180767916,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.2 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.6058686809999472,
+     "clearance_to_fixture_mm": 3.799178405956656,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (16.5 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": true,
+     "plan_wall_s": 0.29062535399998524,
+     "clearance_to_fixture_mm": 28.17323729757914,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0,
+    150.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_12",
+    "rail_center": [
+     0.5,
+     0.15
+    ],
+    "rail_yaw_deg": 0.0,
+    "box_center": [
+     0.5229678645990947,
+     0.20182023880541455
+    ],
+    "box_yaw_deg": 0.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 12,
+    "mass": 0.4,
+    "gap_mm": 16.820238805414558,
+    "along_mm": 22.967864599094668,
+    "side": 1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.2355365509999956,
+    "clearance_to_fixture_mm": 32.819363844736756,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.2355365509999956,
+     "clearance_to_fixture_mm": 32.819363844736756,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.17951429799995822,
+     "clearance_to_fixture_mm": 6.893494737929966,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (18.2 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.22441737300005116,
+     "clearance_to_fixture_mm": -3.8521212885507246,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.3412548619999143,
+     "clearance_to_fixture_mm": -3.855929896948662,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.41224325500002124,
+     "clearance_to_fixture_mm": -3.8505990812040363,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": false,
+     "plan_wall_s": 0.48717079299990473,
+     "clearance_to_fixture_mm": 8.782225746356183,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (19.6 mm < 20 mm): right_finger-fixture"
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_13",
+    "rail_center": [
+     0.55,
+     0.12
+    ],
+    "rail_yaw_deg": 90.0,
+    "box_center": [
+     0.5128872073387013,
+     0.10688936484365283
+    ],
+    "box_yaw_deg": 90.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 13,
+    "mass": 0.4,
+    "gap_mm": 2.1127926612986925,
+    "along_mm": -13.110635156347172,
+    "side": 1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": false,
+    "plan_wall_s": 0.34143455799994626,
+    "clearance_to_fixture_mm": 18.14702428586407,
+    "stage": "descend",
+    "kind": "geometric",
+    "reason": "vertex 19: within clearance (19.7 mm < 20 mm): right_finger-fixture"
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": false,
+     "plan_wall_s": 0.34143455799994626,
+     "clearance_to_fixture_mm": 18.14702428586407,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 19: within clearance (19.7 mm < 20 mm): right_finger-fixture"
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.39602579099982904,
+     "clearance_to_fixture_mm": -3.8595037920534088,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.5524318620000486,
+     "clearance_to_fixture_mm": -3.840489409472625,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.2 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.42107875099986813,
+     "clearance_to_fixture_mm": -2.9962886065964924,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (15.4 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.2787270510000326,
+     "clearance_to_fixture_mm": -3.8563127019451975,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": false,
+     "plan_wall_s": 0.21212319100004606,
+     "clearance_to_fixture_mm": -3.82617749875525,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    }
+   ],
+   "yaw_sweep_feasible": []
+  },
+  {
+   "setup": {
+    "name": "sweep_14",
+    "rail_center": [
+     0.55,
+     0.12
+    ],
+    "rail_yaw_deg": 30.0,
+    "box_center": [
+     0.502963953362382,
+     0.1583715760025334
+    ],
+    "box_yaw_deg": 45.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 14,
+    "mass": 0.4,
+    "gap_mm": 16.130161135458593,
+    "along_mm": -21.548623280500205,
+    "side": 1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.1505362170000808,
+    "clearance_to_fixture_mm": 26.350777262972432,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.1505362170000808,
+     "clearance_to_fixture_mm": 26.350777262972432,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.17433961200003978,
+     "clearance_to_fixture_mm": 1.9963384646869333,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (16.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.23105952399987473,
+     "clearance_to_fixture_mm": -3.858489919468244,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.3105648170001132,
+     "clearance_to_fixture_mm": -3.8586430870054524,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.43527485100003105,
+     "clearance_to_fixture_mm": 2.1006052141799327,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (15.9 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": true,
+     "plan_wall_s": 0.2805417059998945,
+     "clearance_to_fixture_mm": 23.875174806333128,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0,
+    150.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_15",
+    "rail_center": [
+     0.45,
+     0.2
+    ],
+    "rail_yaw_deg": 30.0,
+    "box_center": [
+     0.4415324132096178,
+     0.1491867778375006
+    ],
+    "box_yaw_deg": 30.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 15,
+    "mass": 0.4,
+    "gap_mm": 4.771747845675852,
+    "along_mm": -32.739756350470245,
+    "side": -1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.1492254380000304,
+    "clearance_to_fixture_mm": 20.796491630668697,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.1492254380000304,
+     "clearance_to_fixture_mm": 20.796491630668697,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.21590612899990447,
+     "clearance_to_fixture_mm": -3.8265776889810925,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.2851329140000871,
+     "clearance_to_fixture_mm": -3.818090072432501,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.2 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.35697285399987777,
+     "clearance_to_fixture_mm": -2.959380205235007,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.2 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.50207191100003,
+     "clearance_to_fixture_mm": -3.7820212755702256,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.2 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": false,
+     "plan_wall_s": 0.4807073899999068,
+     "clearance_to_fixture_mm": 3.957874487393728,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (16.6 mm < 20 mm): left_finger-fixture"
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_16",
+    "rail_center": [
+     0.55,
+     0.12
+    ],
+    "rail_yaw_deg": 30.0,
+    "box_center": [
+     0.556375081515507,
+     0.06088050594766278
+    ],
+    "box_yaw_deg": 45.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 16,
+    "mass": 0.4,
+    "gap_mm": 13.767902681170828,
+    "along_mm": -24.038764482542938,
+    "side": -1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.26308725100011543,
+    "clearance_to_fixture_mm": 21.553248298535106,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.26308725100011543,
+     "clearance_to_fixture_mm": 21.553248298535106,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.3120875250001518,
+     "clearance_to_fixture_mm": -0.26394661875758735,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (15.4 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.33780759000001126,
+     "clearance_to_fixture_mm": -3.847298211117844,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.5026027919998342,
+     "clearance_to_fixture_mm": -3.8222482685962285,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.2 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.716015705000018,
+     "clearance_to_fixture_mm": -0.18361554982902306,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (15.4 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": true,
+     "plan_wall_s": 0.43464836400016793,
+     "clearance_to_fixture_mm": 24.965852668111918,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0,
+    150.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_17",
+    "rail_center": [
+     0.5,
+     0.15
+    ],
+    "rail_yaw_deg": 30.0,
+    "box_center": [
+     0.5307563911738351,
+     0.11738567207580797
+    ],
+    "box_yaw_deg": 45.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 17,
+    "mass": 0.4,
+    "gap_mm": 3.004410311834361,
+    "along_mm": 10.328652123176738,
+    "side": -1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": false,
+    "plan_wall_s": 0.1656645750001644,
+    "clearance_to_fixture_mm": 10.911955745704256,
+    "stage": "descend",
+    "kind": "geometric",
+    "reason": "vertex 18: within clearance (16.9 mm < 20 mm): left_finger-fixture"
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": false,
+     "plan_wall_s": 0.1656645750001644,
+     "clearance_to_fixture_mm": 10.911955745704256,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 18: within clearance (16.9 mm < 20 mm): left_finger-fixture"
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.2057603459998063,
+     "clearance_to_fixture_mm": -3.8450644520158233,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.2682754869999826,
+     "clearance_to_fixture_mm": -3.840021909441604,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.4857959009998467,
+     "clearance_to_fixture_mm": -3.8346643470000275,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.5431288550000772,
+     "clearance_to_fixture_mm": -3.826752772484542,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": false,
+     "plan_wall_s": 0.3163722119998056,
+     "clearance_to_fixture_mm": 10.889700656816661,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 18: within clearance (16.9 mm < 20 mm): left_finger-fixture"
+    }
+   ],
+   "yaw_sweep_feasible": []
+  },
+  {
+   "setup": {
+    "name": "sweep_18",
+    "rail_center": [
+     0.45,
+     0.2
+    ],
+    "rail_yaw_deg": 30.0,
+    "box_center": [
+     0.42292417207048005,
+     0.24688003982094453
+    ],
+    "box_yaw_deg": 30.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 18,
+    "mass": 0.4,
+    "gap_mm": 19.13721938012401,
+    "along_mm": -0.008334904988238636,
+    "side": 1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.17836771400016005,
+    "clearance_to_fixture_mm": 35.117679078975215,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.17836771400016005,
+     "clearance_to_fixture_mm": 35.117679078975215,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.20041479199994683,
+     "clearance_to_fixture_mm": 9.1400035005304,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (19.5 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.2419487659999504,
+     "clearance_to_fixture_mm": -3.8424591012462543,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.2730858879999687,
+     "clearance_to_fixture_mm": -3.8597592356488515,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.1 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.3302947019999465,
+     "clearance_to_fixture_mm": -3.8391347868051082,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.2 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": false,
+     "plan_wall_s": 0.4381526009999561,
+     "clearance_to_fixture_mm": 9.135937952295915,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (19.6 mm < 20 mm): fixture-right_finger"
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_19",
+    "rail_center": [
+     0.55,
+     0.12
+    ],
+    "rail_yaw_deg": 60.0,
+    "box_center": [
+     0.5204070342590037,
+     0.1785571469888914
+    ],
+    "box_yaw_deg": 60.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 19,
+    "mass": 0.4,
+    "gap_mm": 19.90683359947116,
+    "along_mm": 35.91549399502122,
+    "side": 1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.19936106999989534,
+    "clearance_to_fixture_mm": 35.89894907461402,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.19936106999989534,
+     "clearance_to_fixture_mm": 35.89894907461402,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.3353067220000412,
+     "clearance_to_fixture_mm": 9.902010447759336,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (19.9 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.277146306999839,
+     "clearance_to_fixture_mm": -3.8587767677096823,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.5222642790001828,
+     "clearance_to_fixture_mm": -3.85202629704523,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.1 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.3840791800000716,
+     "clearance_to_fixture_mm": -3.816401220980184,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (15.2 mm < 20 mm): fixture-right_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": false,
+     "plan_wall_s": 0.28800273499996365,
+     "clearance_to_fixture_mm": 18.344380961880315,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 19: within clearance (19.5 mm < 20 mm): right_finger-fixture"
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_20",
+    "rail_center": [
+     0.55,
+     0.12
+    ],
+    "rail_yaw_deg": 90.0,
+    "box_center": [
+     0.5954510312142648,
+     0.12234497281574164
+    ],
+    "box_yaw_deg": 90.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 20,
+    "mass": 0.4,
+    "gap_mm": 10.451031214264761,
+    "along_mm": 2.3449728157416345,
+    "side": -1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.24559862299997803,
+    "clearance_to_fixture_mm": 26.461715274764376,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.24559862299997803,
+     "clearance_to_fixture_mm": 26.461715274764376,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.3660615210001197,
+     "clearance_to_fixture_mm": 0.6876454304637379,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (15.8 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.44948738300013247,
+     "clearance_to_fixture_mm": -3.8385584322670474,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.4778821639999933,
+     "clearance_to_fixture_mm": -3.8493532953128855,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.3181820099998731,
+     "clearance_to_fixture_mm": -3.8524119829093095,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": false,
+     "plan_wall_s": 0.2601030669998181,
+     "clearance_to_fixture_mm": 0.6448273633804381,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (15.7 mm < 20 mm): fixture-left_finger"
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_21",
+    "rail_center": [
+     0.5,
+     0.15
+    ],
+    "rail_yaw_deg": 30.0,
+    "box_center": [
+     0.5424153125177704,
+     0.11031738417866958
+    ],
+    "box_yaw_deg": 45.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 21,
+    "mass": 0.4,
+    "gap_mm": 14.95518786398586,
+    "along_mm": 16.89143023917999,
+    "side": -1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.17380532699985451,
+    "clearance_to_fixture_mm": 23.89113448230011,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.17380532699985451,
+     "clearance_to_fixture_mm": 23.89113448230011,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.3293698139998469,
+     "clearance_to_fixture_mm": 0.8790586062385194,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (15.7 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.37735436500020114,
+     "clearance_to_fixture_mm": -3.84190484012148,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.4257526369999596,
+     "clearance_to_fixture_mm": -3.83478981334906,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.5793582559999777,
+     "clearance_to_fixture_mm": 0.9539866003042015,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (15.6 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": true,
+     "plan_wall_s": 0.4120203309998942,
+     "clearance_to_fixture_mm": 22.72588351807874,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0,
+    150.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_22",
+    "rail_center": [
+     0.5,
+     0.15
+    ],
+    "rail_yaw_deg": 0.0,
+    "box_center": [
+     0.5341939142899648,
+     0.09453009099076039
+    ],
+    "box_yaw_deg": 15.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 22,
+    "mass": 0.4,
+    "gap_mm": 14.851287224449878,
+    "along_mm": 34.193914289964795,
+    "side": -1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.25021452099986163,
+    "clearance_to_fixture_mm": 28.93225225248589,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.25021452099986163,
+     "clearance_to_fixture_mm": 28.93225225248589,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.21721602700017684,
+     "clearance_to_fixture_mm": 5.058686199274879,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (17.0 mm < 20 mm): left_finger-fixture"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.27378900600001543,
+     "clearance_to_fixture_mm": -3.8457741662921148,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.24533817499991528,
+     "clearance_to_fixture_mm": -3.8400297376778862,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.33975880599996344,
+     "clearance_to_fixture_mm": 0.8812315386191304,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (16.6 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": true,
+     "plan_wall_s": 0.4328341310001633,
+     "clearance_to_fixture_mm": 22.60074007640081,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0,
+    150.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "sweep_23",
+    "rail_center": [
+     0.55,
+     0.12
+    ],
+    "rail_yaw_deg": 0.0,
+    "box_center": [
+     0.5884956032053076,
+     0.06197221650054433
+    ],
+    "box_yaw_deg": 15.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 23,
+    "mass": 0.4,
+    "gap_mm": 17.409161714665938,
+    "along_mm": 38.495603205307546,
+    "side": -1,
+    "tags": []
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.17416471600017758,
+    "clearance_to_fixture_mm": 33.03323984217233,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.17416471600017758,
+     "clearance_to_fixture_mm": 33.03323984217233,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": false,
+     "plan_wall_s": 0.1556708109999363,
+     "clearance_to_fixture_mm": 9.939454349688463,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 17: within clearance (19.0 mm < 20 mm): left_finger-fixture"
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": false,
+     "plan_wall_s": 0.18938007800011292,
+     "clearance_to_fixture_mm": -3.850809777548203,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": false,
+     "plan_wall_s": 0.2385229410001557,
+     "clearance_to_fixture_mm": -3.839018489058392,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (20.0 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": false,
+     "plan_wall_s": 0.39719834700008505,
+     "clearance_to_fixture_mm": 3.3315642936304797,
+     "stage": "descend",
+     "kind": "geometric",
+     "reason": "vertex 16: within clearance (17.2 mm < 20 mm): fixture-left_finger"
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": true,
+     "plan_wall_s": 0.6538563510000586,
+     "clearance_to_fixture_mm": 25.13994111315741,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0,
+    150.0
+   ]
+  },
+  {
+   "setup": {
+    "name": "open_table",
+    "rail_center": [
+     0.5,
+     0.15
+    ],
+    "rail_yaw_deg": 0.0,
+    "box_center": [
+     0.5,
+     0.43500000000000005
+    ],
+    "box_yaw_deg": 0.0,
+    "goal": [
+     0.45,
+     -0.2
+    ],
+    "seed": 100,
+    "mass": 0.4,
+    "gap_mm": 250.0,
+    "along_mm": 0.0,
+    "side": 1,
+    "tags": [
+     "control"
+    ]
+   },
+   "stock": {
+    "yaw_rel_deg": 0.0,
+    "feasible": true,
+    "plan_wall_s": 0.25279468600001564,
+    "clearance_to_fixture_mm": 260.997664122979,
+    "stage": "descend",
+    "kind": null,
+    "reason": ""
+   },
+   "yaw_checks": [
+    {
+     "yaw_rel_deg": 0.0,
+     "feasible": true,
+     "plan_wall_s": 0.25279468600001564,
+     "clearance_to_fixture_mm": 260.997664122979,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 30.0,
+     "feasible": true,
+     "plan_wall_s": 0.19021093600008498,
+     "clearance_to_fixture_mm": 218.6877596881685,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 60.0,
+     "feasible": true,
+     "plan_wall_s": 0.19871129299986023,
+     "clearance_to_fixture_mm": 188.72016221459592,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 90.0,
+     "feasible": true,
+     "plan_wall_s": 0.1936121369999455,
+     "clearance_to_fixture_mm": 181.6489852865378,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 120.0,
+     "feasible": true,
+     "plan_wall_s": 0.233454004999885,
+     "clearance_to_fixture_mm": 188.71934174975215,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    },
+    {
+     "yaw_rel_deg": 150.0,
+     "feasible": true,
+     "plan_wall_s": 0.2809184129998812,
+     "clearance_to_fixture_mm": 218.95340988257914,
+     "stage": "descend",
+     "kind": null,
+     "reason": ""
+    }
+   ],
+   "yaw_sweep_feasible": [
+    0.0,
+    30.0,
+    60.0,
+    90.0,
+    120.0,
+    150.0
+   ]
+  }
+ ],
+ "executed": [
+  {
+   "setup": "open_table",
+   "success": true,
+   "failure_stage": null,
+   "failure_reason": null,
+   "kind": "success",
+   "placement_error_mm": 2.2099703721186548,
+   "forbidden_contact_steps": 0
+  },
+  {
+   "setup": "dev_1",
+   "success": false,
+   "failure_stage": "descend",
+   "failure_reason": "Cartesian line not collision-free: vertex 17: within clearance (19.6 mm < 20 mm): right_finger-fixture",
+   "kind": "geometric",
+   "placement_error_mm": null,
+   "forbidden_contact_steps": 0
+  }
+ ],
+ "rejections_by_kind": {
+  "geometric": 115
+ },
+ "dev": [
+  {
+   "name": "dev_1",
+   "rail_center": [
+    0.45,
+    0.2
+   ],
+   "rail_yaw_deg": 90.0,
+   "box_center": [
+    0.40774325228440644,
+    0.21837243571439552
+   ],
+   "box_yaw_deg": 105.0,
+   "goal": [
+    0.45,
+    -0.2
+   ],
+   "seed": 3,
+   "mass": 0.4,
+   "gap_mm": 1.6381259308038227,
+   "along_mm": 18.37243571439552,
+   "side": 1,
+   "tags": [
+    "dev",
+    "from sweep_03"
+   ]
+  },
+  {
+   "name": "dev_2",
+   "rail_center": [
+    0.45,
+    0.2
+   ],
+   "rail_yaw_deg": 0.0,
+   "box_center": [
+    0.46364995317549046,
+    0.16163861774650828
+   ],
+   "box_yaw_deg": 0.0,
+   "goal": [
+    0.45,
+    -0.2
+   ],
+   "seed": 5,
+   "mass": 0.4,
+   "gap_mm": 3.361382253491715,
+   "along_mm": 13.649953175490424,
+   "side": -1,
+   "tags": [
+    "dev",
+    "from sweep_05"
+   ]
+  }
+ ],
+ "heldout": [
+  {
+   "name": "ho_translated",
+   "rail_center": [
+    0.4,
+    0.25
+   ],
+   "rail_yaw_deg": 90.0,
+   "box_center": [
+    0.35774325228440645,
+    0.2683724357143955
+   ],
+   "box_yaw_deg": 105.0,
+   "goal": [
+    0.45,
+    -0.2
+   ],
+   "seed": 200,
+   "mass": 0.4,
+   "gap_mm": 1.6381259308038227,
+   "along_mm": 18.37243571439552,
+   "side": 1,
+   "tags": [
+    "translated",
+    "static yaw sweep feasible at none"
+   ]
+  },
+  {
+   "name": "ho_mirrored_end",
+   "rail_center": [
+    0.45,
+    0.2
+   ],
+   "rail_yaw_deg": 90.0,
+   "box_center": [
+    0.40774325228440644,
+    0.1816275642856045
+   ],
+   "box_yaw_deg": 105.0,
+   "goal": [
+    0.45,
+    -0.2
+   ],
+   "seed": 201,
+   "mass": 0.4,
+   "gap_mm": 1.6381259308038227,
+   "along_mm": -18.37243571439552,
+   "side": 1,
+   "tags": [
+    "mirrored (other rail end)",
+    "static yaw sweep feasible at none"
+   ]
+  },
+  {
+   "name": "ho_opposite_side",
+   "rail_center": [
+    0.45,
+    0.26
+   ],
+   "rail_yaw_deg": 90.0,
+   "box_center": [
+    0.4922567477155936,
+    0.2783724357143955
+   ],
+   "box_yaw_deg": 105.0,
+   "goal": [
+    0.45,
+    -0.2
+   ],
+   "seed": 202,
+   "mass": 0.4,
+   "gap_mm": 1.6381259308038227,
+   "along_mm": 18.37243571439552,
+   "side": -1,
+   "tags": [
+    "opposite side of the rail",
+    "static yaw sweep feasible at none"
+   ]
+  },
+  {
+   "name": "ho_rotated",
+   "rail_center": [
+    0.45,
+    0.2
+   ],
+   "rail_yaw_deg": 120.0,
+   "box_center": [
+    0.4042183651397882,
+    0.19478262220026626
+   ],
+   "box_yaw_deg": 135.0,
+   "goal": [
+    0.45,
+    -0.2
+   ],
+   "seed": 203,
+   "mass": 0.4,
+   "gap_mm": 1.6381259308038227,
+   "along_mm": 18.37243571439552,
+   "side": 1,
+   "tags": [
+    "rail rotated 30 deg",
+    "static yaw sweep feasible at none"
+   ]
+  },
+  {
+   "name": "ho_tighter",
+   "rail_center": [
+    0.45,
+    0.2
+   ],
+   "rail_yaw_deg": 90.0,
+   "box_center": [
+    0.40838137821521026,
+    0.22837243571439553
+   ],
+   "box_yaw_deg": 105.0,
+   "goal": [
+    0.45,
+    -0.2
+   ],
+   "seed": 204,
+   "mass": 0.4,
+   "gap_mm": 1.0,
+   "along_mm": 28.37243571439552,
+   "side": 1,
+   "tags": [
+    "1 mm tighter, 10 mm along",
+    "static yaw sweep feasible at none"
+   ]
+  },
+  {
+   "name": "ho_easy",
+   "rail_center": [
+    0.45,
+    0.2
+   ],
+   "rail_yaw_deg": 90.0,
+   "box_center": [
+    0.3693813782152103,
+    0.21837243571439552
+   ],
+   "box_yaw_deg": 105.0,
+   "goal": [
+    0.45,
+    -0.2
+   ],
+   "seed": 205,
+   "mass": 0.4,
+   "gap_mm": 40.0,
+   "along_mm": 18.37243571439552,
+   "side": 1,
+   "tags": [
+    "easy: 40 mm gap",
+    "static yaw sweep feasible at [0.0, 30.0, 120.0, 150.0]"
+   ]
+  },
+  {
+   "name": "ho_open_table",
+   "rail_center": [
+    0.52,
+    0.1
+   ],
+   "rail_yaw_deg": 0.0,
+   "box_center": [
+    0.52,
+    0.3906186217847898
+   ],
+   "box_yaw_deg": 15.0,
+   "goal": [
+    0.45,
+    -0.2
+   ],
+   "seed": 206,
+   "mass": 0.4,
+   "gap_mm": 250.0,
+   "along_mm": 0.0,
+   "side": 1,
+   "tags": [
+    "easy: open table",
+    "static yaw sweep feasible at [0.0, 30.0, 60.0, 90.0, 120.0, 150.0]"
+   ]
+  }
+ ],
+ "sha256": "a557ea1524964b9137866bc9b2f72084b69829374fdd568c386fe5595edbd71f"
+}

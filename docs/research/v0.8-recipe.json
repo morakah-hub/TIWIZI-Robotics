@@ -1,0 +1,30 @@
+{
+ "format": "robotics-lab-recipe/1",
+ "reference_frame": "fixture",
+ "convention": "fixture frame: origin = rail center on the table; v = horizontal rail normal pointing from the rail toward the box; u = along the rail toward the rail end nearer the box; z up. face = box face whose outward normal is closest to that fixture direction ('-v' faces the rail); the fingertips push into the face (box moves along -normal). contact_offset: m along the face from its center (+v for u faces, +u for v faces); contact = far_edge: the u-face edge farthest from the rail (offset = half-width - edge_margin). distance: m the fingertips travel past the face's initial position. hand: along_face | across_face (finger axis along the face or along the push). height: end-effector height above the table while pushing (m). grasp_yaw_rel_deg: grasp yaw relative to the box's own yaw.",
+ "actions": [
+  {
+   "kind": "slide",
+   "face": "-u",
+   "contact": "far_edge",
+   "edge_margin": 0.0,
+   "contact_offset": 0.0,
+   "distance": 0.11088238295333358,
+   "hand": "along_face",
+   "height": 0.02756487628343206
+  },
+  {
+   "kind": "grasp",
+   "yaw_rel_deg": 90.0
+  }
+ ],
+ "discovery_seed": 0,
+ "discovered_on": [
+  "dev_1",
+  "dev_2"
+ ],
+ "dev_successes": "1/2",
+ "discovery_trials": 210,
+ "heldout_sha256": "a557ea1524964b9137866bc9b2f72084b69829374fdd568c386fe5595edbd71f",
+ "summary": "-u@far-edge x111mm along h28 -> grasp +90deg"
+}
