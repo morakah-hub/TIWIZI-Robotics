@@ -56,7 +56,7 @@ written directly only once, to set the initial state.
 Requires Python 3.13 (`py -0p` lists installed versions). From the project folder:
 
 ```powershell
-cd C:\Users\rkhmh\robotics-lab
+cd TIWIZI-Robotics                 # your clone
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
