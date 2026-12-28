@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TIWIZI / Physics Lab</title>
+<style>
+:root{--paper:#f4efe5;--card:#fbf9f4;--ink:#1c1d21;--mut:#6c6a64;--line:#dcd4c4;--te:#0e8a8a;--am:#d99a0b;--ve:#e0482d;--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--sans:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.4 var(--sans)}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding:9px 18px;border-bottom:2px solid var(--ink)}
+.brand{font:700 23px var(--serif);letter-spacing:.01em}.brand i{color:var(--ve);font-style:normal;margin:0 4px}
+.tag{color:var(--mut)}.tag b{color:var(--ink);font-weight:600}
+.meta{margin-left:auto;font:12px var(--mono);color:var(--mut)}
+main{max-width:1360px;margin:auto;padding:10px 14px 30px;display:grid;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px}
+h2,h3,h4{font-family:var(--serif);margin:0}h2{font-size:18px}h3{font-size:16px;margin-bottom:4px}h3 small{font:12px var(--sans);color:var(--mut)}
+.sub{font-size:12.5px;color:var(--mut)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;background:var(--te)}.dot.ve{background:var(--ink)}
+canvas{display:block;width:100%}
+.view{height:200px;border-radius:6px}
+.stats{display:flex;flex-wrap:wrap;gap:4px 14px;font:13px var(--mono);margin-top:5px}
+.ok{color:var(--te);font-weight:700}.bad{color:var(--ve);font-weight:700}
+.bar{display:flex;align-items:center;gap:10px}
+.bar input{flex:1}
+button,select{font:600 13.5px var(--sans);color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:7px;padding:6px 11px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+.pill.on{background:var(--te);color:#fff;border-color:var(--te)}#bp.on{background:var(--ink);border-color:var(--ink);color:#fff}
+input[type=range]{accent-color:var(--ve);width:100%}
+.ctl{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:8px 18px;align-items:end}
+.grp{display:flex;flex-direction:column;gap:3px}.grp.h{flex-direction:row;align-items:center;gap:6px}
+label{font-size:12.5px;color:var(--mut)}label b{color:var(--ink);font:700 14px var(--mono)}
+.mode{grid-column:1/-1;font-size:13px;color:var(--mut)}.mode b{color:var(--ink)}
+.eq{font-size:13px;color:#3c3b37}.eq code{font:12.5px var(--mono);color:var(--ink)}
+.row{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:10px}
+.chart{height:190px}.strip{height:70px;margin-top:4px}
+.gl{margin:0 0 6px;font-size:14px}
+.oc{display:grid;grid-template-columns:92px 62px 1fr 1fr 1fr 48px;gap:6px;align-items:center;font:13px var(--mono);padding:4px 0;border-top:1px solid var(--line)}
+.oc b{font:700 13.5px var(--sans)}.oc.te b{color:var(--te)}
+.oc i{font-style:normal;font-weight:700;text-align:center;border-radius:5px;padding:1px 0;color:#fff}.hit{background:var(--te)}.miss{background:var(--ve)}
+.leg{font-size:12px;color:var(--mut)}
+summary{cursor:pointer;font:700 16px var(--serif);padding:2px 0}
+.rev{display:inline-flex;gap:6px;align-items:center;margin:6px 0;font-size:14px;color:var(--ink)}
+.pk{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pc h4{font-size:15px}.pc h4.te{color:var(--te)}.pc h4.am{color:#9a6a00}
+.rd{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin:4px 0}.rd b{font-family:var(--mono)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}td,th{padding:3px 6px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}th{color:var(--mut);font-weight:600;font-size:12px}td{font-family:var(--mono)}td:first-child{font-family:var(--sans)}
+.mg{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+.cm{margin-bottom:8px}.ct{font-size:13.5px;font-weight:600}
+.br{display:grid;grid-template-columns:70px 1fr 92px;align-items:center;gap:8px;font-size:12.5px}
+.br i{display:block;height:11px;border-radius:3px}.br i.te{background:var(--te)}.br i.pr{background:#9b978e}.br b{font:700 13px var(--mono);text-align:right}
+.ci{position:relative;height:26px;margin:4px 0;border-bottom:1px solid var(--ink)}.ci i{position:absolute;top:8px;height:10px;background:var(--te);border-radius:3px}.ci em{position:absolute;top:0;bottom:-4px;border-left:2px solid var(--ve)}
+.kv{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:13.5px}.kv b{font-family:var(--mono)}
+.lim{font-size:13px;color:var(--mut);margin:8px 0 0}
+@media(max-width:900px){.views,.row,.pk,.mg{grid-template-columns:1fr}.ctl{grid-template-columns:1fr}.view{height:180px}.meta{margin-left:0}}
+</style>
+</head>
+<body>
+<header><div class="brand">TIWIZI<i>/</i>Physics Lab</div><div class="tag"><b>What happens after a push?</b> &nbsp; Two-puck simulation</div><nav style="display:flex;gap:16px;font-weight:600;font-size:14px;margin-left:auto"><a style="color:#086466" href="probe.html">Sensor bench ↗</a><a style="color:#086466" href="transfer.html">Copy a push ↗</a><a style="color:#086466" href="#mh" onclick="document.getElementById('mh').scrollIntoView({block:'center'});return false">Results ↓</a></nav><div class="meta" hidden id="meta"></div></header>
+<main>
+<section class="views">
+<div class="card"><div class="vh"><h2><span class="dot"></span>Predicted</h2><span class="sub">learned identification + physics rollout, from probes</span></div><canvas id="vp" class="view"></canvas><div class="stats" id="sp"></div></div>
+<div class="card"><div class="vh"><h2><span class="dot ve"></span>Simulator</h2><span class="sub">simulator using the hidden true properties</span></div><canvas id="vm" class="view"></canvas><div class="stats" id="sm"></div></div>
+</section>
+<section class="card bar"><button id="play">❚❚</button><button id="rep">↺ Replay</button><input type="range" id="scrub" min="0" max="2" step="0.005" aria-label="timeline"><span id="tl" style="font:13px var(--mono);min-width:82px">t = 0.00 s</span></section>
+<section class="card ctl">
+<div class="grp"><label>Scene · 36 presets</label><div class="grp h"><button id="prev">‹</button><select id="sel"></select><button id="next">›</button></div></div>
+<div class="grp"><label>Force on A, first 0.12 s: <b id="fv"></b></label><input type="range" id="force" min="1" max="8" step="0.1"></div>
+<div class="grp h"><button id="ba" class="pill">Use adaptive force <span id="fa"></span></button><button id="bp" class="pill">Use fixed-prior force <span id="fp"></span></button></div>
+<div class="grp"><label>Goal: B moves <b id="gv"></b> from 0.62 m</label><input type="range" id="goal" min="0.15" max="0.45" step="0.005"></div>
+<div class="mode" id="mode"></div>
+</section>
+<section class="card eq"><b>Both views use the same equations.</b> <code>v ← v + dt·(F/m − b·v)</code>, <code>x ← x + dt·v</code>, dt = 0.005 s; contact when x<sub>B</sub>−x<sub>A</sub> ≤ 0.11 m: <code>e = 0.35 + 0.5√(min k/2200)</code>, <code>J = (1+e)(v<sub>A</sub>−v<sub>B</sub>)/(1/m<sub>A</sub>+1/m<sub>B</sub>)</code>. <b style="color:var(--te)">Inputs to the rollout:</b> mass m, drag b, stiffness k, temperature T (thermometer only).</section>
+<section class="row">
+<div class="card"><h3>Outcome at 2 s</h3><div id="out"></div><canvas id="strip" class="strip"></canvas><div class="leg">B displacement (mm) · ○ planned by that model · ● measured · shaded = hit band ±50 mm</div></div>
+<div class="card"><h3>Position x(t) <small>dashed predicted · solid measured</small></h3><canvas id="cx" class="chart"></canvas></div>
+<div class="card"><h3>Velocity v(t) <small>teal A · amber B</small></h3><canvas id="cv" class="chart"></canvas></div>
+</section>
+<details class="card" id="insp"><summary>Inspect probe measurements and inferred properties</summary><label class="rev"><input type="checkbox" id="rev"> Reveal hidden values</label><div class="leg">Calibration probe: 1.6 N for 0.1 s, starting at rest at x = 0.1 m. ● camera positions · solid = rollout with estimated properties · dashed grey = prior</div><div class="pk" id="pk"></div></details>
+<section class="card"><h3>Held-out evaluation <small id="mh"></small></h3><div class="mg"><div id="mc"></div><div id="mk"></div></div>
+<p class="lim"><b>How much does learning add?</b> With the same sensor readings, a classical least-squares fit gave 9.76 mm mean error and the learned model gave 9.97 mm. Both used the same collision equations. With extra camera noise and a biased compression sensor on 200 new scenes, errors rose to 24.60 mm and 26.26 mm, respectively. <a href="challenge.json">Raw comparison</a></p><p class="lim"><b>Limitations:</b> it's a synthetic world: one simulator produces both the sensor readings and the outcomes, so how well this carries over to real hardware is untested. The track is 1-D with no walls and viscous drag only, and temperature doesn't affect motion. Forces are limited to 1–8 N in 0.1 N steps, so some goals can't be reached and count as misses. The 36 gallery scenes (seed 42035) are only illustrations; the metrics come from 400 separate held-out scenes.</p></section>
+</main>
+<script src="data.js"></script>
+<script src="physics.js"></script>
+<script src="infer.js"></script><script src="bridge.js"></script>
+<script>
+(()=>{
+const L=window.LAB,C=L.cases,PH=window.physics,R=.055,XB0=.62,DT=.05,TE='#0e8a8a',AM='#d99a0b',VE='#e0482d',INK='#1c1d21',MUT='#6c6a64',MONO='ui-monospace,Consolas,monospace',SANS='Segoe UI,system-ui,sans-serif';
+const PRI=[.405,.975,1250,35],PRIOR=[PRI,PRI],$=q=>document.getElementById(q);
+const one=v=>+(v&&v.length!=null?v[0]:v),roll=(p,F)=>Array.from(PH.rollout(p,F),r=>Array.from(r,Number));
+const sg=(v,d=0)=>(v>=0?'+':'−')+Math.abs(v).toFixed(d),dB=r=>r[40][3]-XB0;
+const S={i:0,F:4,goal:.3,mode:'adaptive',t:0,play:true,rev:false};
+let c,est,pred,meas,fA,fP,pA,pP,mA,mP,lo,hi;
+function L_(g,a,b,x,y){g.beginPath();g.moveTo(a,b);g.lineTo(x,y);g.stroke()}
+function ctx(cv){const d=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(cv.width!=Math.round(w*d)||cv.height!=Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);g.setLineDash([]);return[g,w,h]}
+function ticks(a,b,n=4){const raw=(b-a)/n,p=10**Math.floor(Math.log10(raw)),m=raw/p,st=(m<1.5?1:m<3?2:m<7?5:10)*p,o=[];for(let v=Math.ceil(a/st)*st;v<=b+st*1e-6;v+=st)o.push(+v.toFixed(9));return o}
+function at(r,t){const u=Math.min(t/DT,40),i=Math.min(Math.floor(u),39),f=u-i;return r[i].map((v,k)=>v+(r[i+1][k]-v)*f)}
+function probe(p){let x=.1,v=0;const o=[[0,0]];for(let n=1;n<=120;n++){v+=.005*((n<=20?1.6:0)/p[0]-p[1]*v);x+=.005*v;if(n%10==0)o.push([n*.005,(x-.1)*1e3])}return o}
+function load(i){S.i=(i+C.length)%C.length;c=C[S.i];est=infer(L.model,c.obs);S.goal=+c.goal;$('sel').value=S.i;$('goal').value=S.goal;plan();use('adaptive');insp()}
+function plan(){fA=one(PH.choose(est,S.goal));fP=one(PH.choose(PRIOR,S.goal));pA=dB(roll(est,fA));pP=dB(roll(PRIOR,fP));mA=dB(roll(c.truth,fA));mP=dB(roll(c.truth,fP));$('gv').textContent=sg(S.goal*1e3)+' mm';outcome()}
+function use(m){setF(m=='adaptive'?fA:fP,m,1)}
+function setF(F,m,go){S.F=Math.round(F*10)/10;S.mode=m;$('force').value=S.F;$('fv').textContent=S.F.toFixed(1)+' N';
+pred=roll(est,S.F);meas=roll(c.truth,S.F);const a=[XB0+S.goal+.03,XB0+R];for(const r of pred.concat(meas))a.push(r[1]-R,r[3]+R);
+lo=Math.floor((Math.min(...a)-.03)*20)/20;hi=Math.ceil((Math.max(...a)+.03)*20)/20;
+$('ba').classList.toggle('on',m=='adaptive');$('bp').classList.toggle('on',m=='prior');
+$('mode').innerHTML=m=='adaptive'?'<b>Adaptive plan:</b> force picked by rolling out the properties inferred from this scene\'s sensors.':m=='prior'?'<b>Fixed-prior plan:</b> force picked assuming the population-midpoint properties for both pucks, ignoring the sensors.':'<b>Manual force:</b> try your own force and compare it with the two plans.';
+if(go){S.t=0;S.play=true}else if(!S.play)S.t=2}
+function outcome(){const G=S.goal*1e3,row=(n,cl,F,p,m)=>{const e=m*1e3-G,h=Math.abs(e)<=50;return`<div class="oc ${cl}"><b>${n}</b><span>${F.toFixed(1)} N</span><span>plan ${sg(p*1e3)}</span><span>meas ${sg(m*1e3)}</span><span>err ${sg(e)}</span><i class="${h?'hit':'miss'}">${h?'HIT':'MISS'}</i></div>`};
+$('out').innerHTML=`<p class="gl">Target: B ends at x = <b>${(XB0+S.goal).toFixed(3)} m</b> (${sg(G)} mm)</p>`+row('Adaptive','te',fA,pA,mA)+row('Fixed prior','',fP,pP,mP);$('fa').textContent=fA.toFixed(1)+' N';$('fp').textContent=fP.toFixed(1)+' N'}
+function puck(g,x,y,r,c0,c1,c2,t){g.fillStyle='rgba(40,30,10,.2)';g.beginPath();g.arc(x+r*.1,y+r*.14,r,0,7);g.fill();
+const gr=g.createRadialGradient(x-r*.35,y-r*.4,r*.08,x,y,r);gr.addColorStop(0,c1);gr.addColorStop(.55,c0);gr.addColorStop(1,c2);g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill();
+g.lineWidth=1.5;g.strokeStyle='rgba(20,20,20,.5)';g.stroke();g.beginPath();g.arc(x,y,r*.64,0,7);g.strokeStyle='rgba(255,255,255,.4)';g.stroke();
+g.fillStyle='#fff';g.font=`700 ${Math.max(12,r*.6)|0}px ${SANS}`;g.textAlign='center';g.textBaseline='middle';g.fillText(t,x,y+1);g.textBaseline='alphabetic'}
+function view(cv,r,pre){const[g,w,h]=ctx(cv),tb=h-24,s=Math.min((w-24)/(hi-lo),(tb-70)/(2*R)),x0=(w-s*(hi-lo))/2,X=x=>x0+(x-lo)*s,yc=(18+tb)/2+4,rp=R*s,st=s*.01>=6?.01:.02;
+g.fillStyle='#efe8da';g.fillRect(0,0,w,tb);g.lineWidth=1;
+for(let k=Math.ceil(lo/st);k*st<=hi+1e-9;k++){const x=k*st;g.strokeStyle=Math.round(x*100)%10==0?'rgba(28,29,33,.17)':'rgba(28,29,33,.06)';L_(g,X(x),0,X(x),tb)}
+g.strokeStyle='rgba(28,29,33,.06)';for(let y=yc%(st*s);y<tb;y+=st*s)L_(g,0,y,w,y);
+g.strokeStyle='rgba(28,29,33,.3)';L_(g,0,yc-rp-4,w,yc-rp-4);L_(g,0,yc+rp+4,w,yc+rp+4);
+g.fillStyle='#fbf9f4';g.fillRect(0,tb,w,24);g.strokeStyle=INK;L_(g,0,tb+.5,w,tb+.5);g.fillStyle=INK;g.font='11px '+MONO;g.textAlign='center';
+for(let k=Math.ceil(lo*100);k<=Math.floor(hi*100+1e-6);k++){const x=X(k/100);L_(g,x,tb,x,tb+(k%10?(k%5?4:7):10));if(!(k%(s<90?50:s<210?20:10)))g.fillText((k/100).toFixed(1),x,tb+21)}
+g.textAlign='left';g.fillText('m',4,tb+21);
+const xt=XB0+S.goal;g.setLineDash([3,3]);g.strokeStyle='rgba(28,29,33,.5)';L_(g,X(XB0),14,X(XB0),tb);g.strokeStyle=VE;g.lineWidth=1.6;L_(g,X(xt),14,X(xt),tb);g.setLineDash([]);
+g.font='600 12px '+SANS;g.fillStyle=MUT;g.textAlign='right';g.fillText('B start 0.62 ',Math.min(w-106,X(XB0)),12);g.fillStyle=VE;g.textAlign='left';g.fillText(' target '+sg(S.goal*1e3)+' mm',Math.min(w-102,X(xt)),12);
+const n=Math.min(40,Math.floor(S.t/DT+1e-9));for(let k=0;k<=n;k++){g.globalAlpha=.25+.6*k/40;g.fillStyle=TE;g.beginPath();g.arc(X(r[k][1]),yc,2.4,0,7);g.fill();g.fillStyle=AM;g.beginPath();g.arc(X(r[k][3]),yc,2.4,0,7);g.fill()}g.globalAlpha=1;
+const f=r[40];g.setLineDash([4,3]);g.lineWidth=1.4;[[f[1],TE],[f[3],AM]].forEach(([x,cl])=>{g.strokeStyle=cl;g.beginPath();g.arc(X(x),yc,rp,0,7);g.stroke()});g.setLineDash([]);
+const yb=yc-rp-11,e=(f[3]-xt)*1e3,tx=(pre?'predicted ':'')+'2 s end: '+sg(e)+' mm';g.strokeStyle=VE;g.lineWidth=2;L_(g,X(xt),yb,X(f[3]),yb);L_(g,X(f[3]),yb-4,X(f[3]),yb+4);
+g.font='700 12px '+MONO;const tw=g.measureText(tx).width;let rt=f[3]>=xt;if(rt&&X(f[3])+8+tw>w)rt=0;if(!rt&&X(f[3])-8-tw<0)rt=1;g.fillStyle=VE;g.textAlign=rt?'left':'right';g.fillText(tx,X(f[3])+(rt?8:-8),yb+4);
+const q=at(r,S.t);puck(g,X(q[1]),yc,rp,TE,'#7fd6d1','#064f50','A');puck(g,X(q[3]),yc,rp,AM,'#ffdb7a','#7f5300','B');
+g.font='12px '+MONO;g.textAlign='center';g.fillStyle=INK;g.strokeStyle=INK;g.lineWidth=1.5;
+[[q[1],q[2]],[q[3],q[4]]].forEach(([x,v])=>{g.fillText(v.toFixed(2)+' m/s',X(x),yc+rp+17);const Ln=Math.min(70,v*.25*s);if(Ln>3){const a=X(x)+rp+3;L_(g,a,yc,a+Ln,yc);L_(g,a+Ln-5,yc-4,a+Ln,yc);L_(g,a+Ln-5,yc+4,a+Ln,yc)}})}
+function stats(id,r,gap){const q=at(r,S.t),f=r[40],e=(f[3]-XB0-S.goal)*1e3;$(id).innerHTML=`<span>t ${S.t.toFixed(2)} s</span><span>v<sub>A</sub> ${q[2].toFixed(2)} · v<sub>B</sub> ${q[4].toFixed(2)} m/s</span><span>2 s ΔB ${sg((f[3]-XB0)*1e3)} mm</span><span class="${Math.abs(e)<=50?'ok':'bad'}">vs target ${sg(e)} mm</span>`+(gap?`<span>pred↔meas gap <b>${sg((meas[40][3]-pred[40][3])*1e3)} mm</b></span>`:'')}
+function plot(cv,ser,o){const[g,w,h]=ctx(cv);if(w<20)return;const l=46,t=20,b=22,W=w-l-10,H=h-t-b,ys=[];ser.forEach(s=>s.d.forEach(p=>ys.push(p[1])));(o.h||[]).forEach(q=>ys.push(q[0]));
+let y0=Math.min(...ys),y1=Math.max(...ys);const p=(y1-y0)*.08||1;y0-=p;y1+=p;const X=x=>l+(x-o.xr[0])/(o.xr[1]-o.xr[0])*W,Y=y=>t+(y1-y)/(y1-y0)*H;
+g.font='11px '+MONO;g.lineWidth=1;g.fillStyle=MUT;g.strokeStyle='rgba(28,29,33,.09)';g.textAlign='right';g.textBaseline='middle';ticks(y0,y1).forEach(v=>{L_(g,l,Y(v),l+W,Y(v));g.fillText(+v.toFixed(3),l-5,Y(v))});
+g.textAlign='center';g.textBaseline='alphabetic';ticks(o.xr[0],o.xr[1],5).forEach(v=>{L_(g,X(v),t,X(v),t+H);g.fillText(+v.toFixed(2),X(v),h-6)});
+g.font='600 12px '+SANS;g.textAlign='left';g.fillText(o.yl,4,12);g.textAlign='right';g.fillText(o.xl,l-6,h-6);
+(o.h||[]).forEach(([y,cl])=>{g.strokeStyle=cl;g.setLineDash([4,3]);L_(g,l,Y(y),l+W,Y(y));g.setLineDash([])});
+ser.forEach(s=>{g.strokeStyle=g.fillStyle=s.c;g.lineWidth=s.w||2;if(s.dot){s.d.forEach(([x,y])=>{g.beginPath();g.arc(X(x),Y(y),3.2,0,7);g.fill()});return}g.setLineDash(s.dash||[]);g.beginPath();s.d.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y)));g.stroke();g.setLineDash([])});
+if(o.cur!=null){g.strokeStyle='rgba(224,72,45,.7)';g.lineWidth=1.5;L_(g,X(o.cur),t,X(o.cur),t+H)}}
+function strip(){const[g,w,h]=ctx($('strip'));if(w<20)return;const G=S.goal*1e3,v=[G-60,G+60,pA*1e3,pP*1e3,mA*1e3,mP*1e3],a=Math.min(...v)-10,b=Math.max(...v)+10,X=x=>14+(x-a)/(b-a)*(w-28),y=26;
+g.fillStyle='rgba(224,72,45,.13)';g.fillRect(X(G-50),6,X(G+50)-X(G-50),40);g.strokeStyle=VE;g.setLineDash([4,3]);L_(g,X(G),4,X(G),48);g.setLineDash([]);g.strokeStyle='rgba(28,29,33,.4)';L_(g,14,y,w-14,y);
+g.font='11px '+MONO;g.fillStyle=MUT;g.textAlign='center';ticks(a,b,5).forEach(t=>g.fillText(sg(t),X(t),h-4));
+[[pP,'#8f8b82',0,-9],[mP,'#8f8b82',1,-9],[pA,TE,0,9],[mA,TE,1,9]].forEach(([x,cl,f,dy])=>{g.strokeStyle=g.fillStyle=cl;g.lineWidth=2;g.beginPath();g.arc(X(x*1e3),y+dy,5.5,0,7);f?g.fill():g.stroke()})}
+function insp(){const nm=['A · teal','B · amber'],Q=[['Mass','g',1e3,0],['Drag b','1/s',1,2],['Stiffness k','N/m',1,0],['Temperature T','°C',1,1]];
+$('pk').innerHTML=[0,1].map(j=>{const o=c.obs[j];return`<div class="pc"><h4 class="${j?'am':'te'}">Puck ${nm[j]}</h4><canvas class="chart" id="pr${j}"></canvas><div class="rd"><span>compression @2 N <b>${(o[13]*1e3).toFixed(3)} mm</b></span><span>@4 N <b>${(o[14]*1e3).toFixed(3)} mm</b></span><span>thermometer <b>${o[15].toFixed(2)} °C</b></span></div><table><tr><th>property</th><th>inferred</th><th>prior</th>${S.rev?'<th>hidden</th><th>error</th>':''}</tr>${Q.map((q,k)=>`<tr><td>${q[0]} <small>${q[1]}</small></td><td><b>${(est[j][k]*q[2]).toFixed(q[3])}</b></td><td>${(PRI[k]*q[2]).toFixed(q[3])}</td>${S.rev?`<td>${(c.truth[j][k]*q[2]).toFixed(q[3])}</td><td>${sg((est[j][k]-c.truth[j][k])*q[2],q[3])}</td>`:''}</tr>`).join('')}</table></div>`}).join('');probes()}
+function probes(){if(!$('insp').open)return;[0,1].forEach(j=>{const o=c.obs[j],s=[{d:probe(PRI),c:'#9b978e',dash:[5,4],w:1.5},{d:probe(est[j]),c:j?AM:TE,w:2.4},{d:o.slice(0,13).map((x,k)=>[k*.05,(x-.1)*1e3]),c:INK,dot:1}];if(S.rev)s.push({d:probe(c.truth[j]),c:VE,dash:[2,3],w:1.5});plot($('pr'+j),s,{xr:[0,.6],yl:'camera x − 0.1 m (mm)'+(S.rev?' · red dotted = hidden truth':''),xl:'t (s)'})})}
+function metrics(){const m=L.metrics||{},f=(k,d=1)=>m[k]==null?'—':(+m[k]).toFixed(d);$('meta').textContent=`held-out n=${m.n} · seed ${m.seed} · gallery seed 42035`;$('mh').textContent=`${m.n} unseen scenes, seed ${m.seed}, goals 0.15–0.45 m, all goals scored including unreachable ones`;
+$('mc').innerHTML=[['Control error |B end − goal|','adaptive_mae_mm','baseline_mae_mm','mm'],['Hit rate (within 50 mm)','adaptive_hit_pct','baseline_hit_pct','%'],['Forecast error, B end at random F 1–8 N','forecast_mae_mm','baseline_forecast_mae_mm','mm']].map(([t,a,b,u])=>{const mx=Math.max(+m[a],+m[b])||1;return`<div class="cm"><div class="ct">${t}</div><div class="br"><span>Adaptive</span><i class="te" style="width:${m[a]/mx*100}%"></i><b>${f(a)} ${u}</b></div><div class="br"><span>Fixed prior</span><i class="pr" style="width:${m[b]/mx*100}%"></i><b>${f(b)} ${u}</b></div></div>`}).join('');
+const ci=m.paired_gain_ci_mm||[0,0],a=Math.min(0,ci[0]),b=Math.max(0,ci[1]),sp=(b-a)||1,P=v=>(v-a)/sp*90+5;
+$('mk').innerHTML=`<div class="ct">Paired gain, 95% CI: <b style="font-family:var(--mono)">[${(+ci[0]).toFixed(1)}, ${(+ci[1]).toFixed(1)}] mm</b></div><div class="ci"><i style="left:${P(ci[0])}%;width:${(ci[1]-ci[0])/sp*90}%"></i><em style="left:${P(0)}%"></em></div><div class="leg" style="margin-bottom:8px">fixed-prior error minus adaptive error, paired by scene · red tick = 0 (no difference)</div><div class="kv">`+[['Mass MAE','mass_mae_g','g',1],['Drag b MAE','b_mae','1/s',3],['Stiffness k MAE','k_mae','N/m',0],['Temperature MAE','temp_mae','°C',2],['B speed MAE over time','speed_mae','m/s',3],['Scenes with no contact','no_contact_pct','%',1],['Worst adaptive error','worst_error_mm','mm',1]].map(([t,k,u,d])=>`<span>${t}</span><b>${f(k,d)} ${u}</b>`).join('')+'</div>'}
+function draw(){view($('vp'),pred,1);view($('vm'),meas,0);stats('sp',pred);stats('sm',meas,1);
+const sr=(r,k,cl,d)=>({d:r.map(x=>[x[0],x[k]]),c:cl,dash:d?[6,4]:null});
+plot($('cx'),[sr(pred,1,TE,1),sr(pred,3,AM,1),sr(meas,1,TE),sr(meas,3,AM)],{xr:[0,2],yl:'x (m) · red dashed = target',xl:'t (s)',cur:S.t,h:[[XB0+S.goal,VE]]});
+plot($('cv'),[sr(pred,2,TE,1),sr(pred,4,AM,1),sr(meas,2,TE),sr(meas,4,AM)],{xr:[0,2],yl:'v (m/s)',xl:'t (s)',cur:S.t});strip();
+$('scrub').value=S.t;$('tl').textContent='t = '+S.t.toFixed(2)+' s';$('play').textContent=S.play?'❚❚':S.t>=2?'↺':'▶'}
+let last=performance.now();let lastFrame="";function tick(n){const key=[S.i,S.t,S.F,S.goal,S.play,S.mode,innerWidth,innerHeight].join("/");if(!S.play && key===lastFrame){last=n;requestAnimationFrame(tick);return}lastFrame=key;const d=Math.min(.05,(n-last)/1e3);last=n;if(S.play){S.t+=d*.5;if(S.t>=2){S.t=2;S.play=false}}draw();requestAnimationFrame(tick)}
+const rep=()=>{S.t=0;S.play=true};
+$('rep').onclick=rep;$('play').onclick=()=>S.t>=2?rep():S.play=!S.play;
+$('scrub').oninput=e=>{S.t=+e.target.value;S.play=false};
+$('prev').onclick=()=>load(S.i-1);$('next').onclick=()=>load(S.i+1);$('sel').onchange=e=>load(+e.target.value);
+$('force').oninput=e=>setF(+e.target.value,'custom',0);$('force').onchange=rep;
+$('ba').onclick=()=>use('adaptive');$('bp').onclick=()=>use('prior');
+$('goal').oninput=e=>{S.goal=+e.target.value;plan();setF(S.mode=='adaptive'?fA:S.mode=='prior'?fP:S.F,S.mode,0)};$('goal').onchange=rep;
+$('rev').onchange=e=>{S.rev=e.target.checked;insp()};$('insp').addEventListener('toggle',probes);addEventListener('resize',probes);
+addEventListener('keydown',e=>{if(e.target.tagName=='SELECT')return;if(e.key==' '&&e.target.tagName!='BUTTON'){e.preventDefault();S.t>=2?rep():S.play=!S.play}});
+C.forEach((q,i)=>$('sel').add(new Option(`Scene ${String(q.id).padStart(2,'0')} · goal ${sg(q.goal*1e3)} mm`,i)));
+metrics();load(0);requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

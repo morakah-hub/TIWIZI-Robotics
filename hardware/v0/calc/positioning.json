@@ -1,0 +1,40 @@
+{
+ "arm_mm": {
+  "J1 yaw": 300.0,
+  "J2 shoulder": 325.0,
+  "J3 elbow": 247.7,
+  "J4 wrist": 130.0
+ },
+ "backlash_mm": {
+  "J1 yaw": 2.62,
+  "J2 shoulder": 2.84,
+  "J3 elbow": 2.16,
+  "J4 wrist": 1.13
+ },
+ "dead_zone_band_mm": {
+  "J1 yaw": 0.92,
+  "J2 shoulder": 1.0,
+  "J3 elbow": 0.76,
+  "J4 wrist": 0.4
+ },
+ "all_joints_worst_mm": 6.2,
+ "gravity_seated_backlash_mm": 2.9,
+ "gravity_seated_plus_deadzone_mm": 4.6,
+ "shoulder_rms_static_Nm": 0.8,
+ "shoulder_min_static_empty_Nm": 0.42,
+ "shoulder_max_static_Nm": 1.16,
+ "elbow_min_static_empty_Nm": 0.2,
+ "spring_example": {
+  "assist_Nm": 0.3,
+  "pick_static_after_Nm": 0.86,
+  "pick_design_pct_after": 79
+ },
+ "max_reach_design_ok_mm": 304,
+ "max_reach_design_80pct_mm": 247,
+ "five_axis_object_g_at_300": 20,
+ "supply": {
+  "sum_rated_A": 5.0,
+  "sum_stall_A": 15.0,
+  "supply_A": 8.5
+ }
+}

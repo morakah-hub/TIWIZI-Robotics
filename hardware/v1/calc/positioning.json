@@ -1,0 +1,39 @@
+{
+ "r200": {
+  "yaw": 1.75,
+  "shoulder": 1.84,
+  "elbow": 2.38,
+  "wrist": 1.22,
+  "all_float_mm": 5.4,
+  "seated_mm": 3.8
+ },
+ "r250": {
+  "yaw": 2.18,
+  "shoulder": 2.21,
+  "elbow": 2.28,
+  "wrist": 1.22,
+  "all_float_mm": 5.7,
+  "seated_mm": 4.2
+ },
+ "r270": {
+  "yaw": 2.36,
+  "shoulder": 2.36,
+  "elbow": 2.23,
+  "wrist": 1.22,
+  "all_float_mm": 5.8,
+  "seated_mm": 4.3
+ },
+ "uncalibrated_error_mm": {
+  "median": 4.2,
+  "p95": 7.7,
+  "note": "before touch-off or tag calibration"
+ },
+ "grip": {
+  "needed_force_N": 4.4,
+  "jaw_torque_Nm": 0.25,
+  "pct_of_rating": 25,
+  "rated_force_N": 17.7,
+  "assumptions": "friction 0.4, safety factor 3, 2 m/s2"
+ },
+ "link_bending_mm": 1.14
+}

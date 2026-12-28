@@ -1,0 +1,304 @@
+{
+ "single_arm": {
+  "pick_250": {
+   "q": [
+    0,
+    46.6,
+    -85.4,
+    -51.2,
+    0
+   ],
+   "limits": true,
+   "overlaps": [],
+   "lowest": [
+    15.0,
+    "gripper_body"
+   ]
+  },
+  "pick_270": {
+   "q": [
+    0,
+    40.3,
+    -73.4,
+    -56.9,
+    0
+   ],
+   "limits": true,
+   "overlaps": [],
+   "lowest": [
+    15.0,
+    "gripper_body"
+   ]
+  },
+  "lift_270": {
+   "q": [
+    0,
+    53.1,
+    -55.0,
+    -88.1,
+    0
+   ],
+   "limits": true,
+   "overlaps": [],
+   "lowest": [
+    115.0,
+    "gripper_body"
+   ]
+  },
+  "place_160": {
+   "q": [
+    50,
+    70.7,
+    -128.3,
+    -32.4,
+    90
+   ],
+   "limits": true,
+   "overlaps": [],
+   "lowest": [
+    15.0,
+    "gripper_body"
+   ]
+  },
+  "jaws_open": {
+   "q": [
+    0,
+    46.6,
+    -85.4,
+    -51.2,
+    0
+   ],
+   "limits": true,
+   "overlaps": [],
+   "lowest": [
+    15.0,
+    "gripper_body"
+   ]
+  },
+  "jaws_12mm": {
+   "q": [
+    0,
+    46.6,
+    -85.4,
+    -51.2,
+    0
+   ],
+   "limits": true,
+   "overlaps": [],
+   "lowest": [
+    15.0,
+    "gripper_body"
+   ]
+  },
+  "extended": {
+   "q": [
+    0,
+    8,
+    -8,
+    0,
+    0
+   ],
+   "limits": true,
+   "overlaps": [],
+   "lowest": [
+    133.0,
+    "upper_arm"
+   ]
+  },
+  "folded": {
+   "q": [
+    0,
+    100,
+    -140,
+    0,
+    0
+   ],
+   "limits": true,
+   "overlaps": [],
+   "lowest": [
+    89.7,
+    "gripper_body"
+   ]
+  },
+  "wrist_down_limit": {
+   "q": [
+    0,
+    60,
+    -30,
+    -105,
+    0
+   ],
+   "limits": true,
+   "overlaps": [],
+   "lowest": [
+    133.0,
+    "upper_arm"
+   ]
+  },
+  "wrist_up_limit": {
+   "q": [
+    0,
+    70,
+    -130,
+    72,
+    0
+   ],
+   "limits": true,
+   "overlaps": [],
+   "lowest": [
+    133.0,
+    "upper_arm"
+   ]
+  },
+  "roll_90": {
+   "q": [
+    0,
+    46.6,
+    -85.4,
+    -51.2,
+    90
+   ],
+   "limits": true,
+   "overlaps": [],
+   "lowest": [
+    15.0,
+    "gripper_body"
+   ]
+  },
+  "roll_150": {
+   "q": [
+    0,
+    46.6,
+    -85.4,
+    -51.2,
+    -150
+   ],
+   "limits": true,
+   "overlaps": [],
+   "lowest": [
+    15.0,
+    "gripper_body"
+   ]
+  }
+ },
+ "path": {
+  "points": 31,
+  "limits_ok": true,
+  "margin_deg": {
+   "q2": 3.9,
+   "q3": 11.7,
+   "q4": 21.6
+  },
+  "overlaps": []
+ },
+ "modules_arm_a": {
+  "nest_0": {
+   "ok": true,
+   "r": 215,
+   "overlaps": [],
+   "load": [
+    51,
+    54,
+    2
+   ]
+  },
+  "nest_1": {
+   "ok": true,
+   "r": 247,
+   "overlaps": [],
+   "load": [
+    65,
+    59,
+    2
+   ]
+  },
+  "nest_2": {
+   "ok": true,
+   "r": 177,
+   "overlaps": [],
+   "load": [
+    36,
+    48,
+    2
+   ]
+  },
+  "bin": {
+   "ok": true,
+   "r": 212,
+   "overlaps": [],
+   "load": [
+    54,
+    62,
+    2
+   ]
+  },
+  "transfer_pad": {
+   "ok": true,
+   "r": 250,
+   "overlaps": [],
+   "load": [
+    67,
+    60,
+    2
+   ]
+  }
+ },
+ "handoff": {
+  "q": {
+   "S1": [
+    25.6,
+    72.2,
+    -138.0,
+    65.8,
+    90
+   ],
+   "S2": [
+    -25.6,
+    95.0,
+    -131.6,
+    36.6,
+    90
+   ]
+  },
+  "limits": {
+   "S1": true,
+   "S2": true
+  },
+  "arm_arm": [],
+  "arm_frame": [],
+  "baton_overlap": [],
+  "load_50g": {
+   "S1": [
+    39,
+    53,
+    25
+   ],
+   "S2": [
+    49,
+    76,
+    25
+   ]
+  }
+ },
+ "negative_control": {
+  "case": "both grippers sent to the board centre",
+  "detected": true,
+  "pairs": 11
+ },
+ "tool_radius_mm": [
+  71.6,
+  "cam_bracket"
+ ],
+ "interlock_half_width_mm": 85,
+ "interlock_case": {
+  "x": 85,
+  "overlaps": []
+ },
+ "arms_straight_up_vs_frame": [],
+ "board_mass_kg_at_680kgm3": 6.6,
+ "cables": {
+  "supplied_lead_mm": 150,
+  "longest_run_mm": 250,
+  "chosen_mm": 300
+ }
+}

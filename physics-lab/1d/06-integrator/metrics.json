@@ -1,0 +1,23 @@
+{
+  "n": 400,
+  "seed": 82071,
+  "mass_mae_g": 3.6031828196821976,
+  "b_mae": 0.038062193476819745,
+  "k_mae": 32.034896344267665,
+  "temp_mae": 0.273024685131887,
+  "adaptive_mae_mm": 9.972849411716302,
+  "baseline_mae_mm": 153.40244225662497,
+  "adaptive_hit_pct": 99.75,
+  "baseline_hit_pct": 21.25,
+  "paired_gain_ci_mm": [
+    130.43523955383165,
+    156.76295322877138
+  ],
+  "forecast_mae_mm": 15.90829266657352,
+  "baseline_forecast_mae_mm": 249.29122556048347,
+  "speed_mae": 0.008798988718360722,
+  "no_contact_pct": 0.0,
+  "worst_error_mm": 60.14074413239137,
+  "oracle_mae_mm": 5.551066341646707,
+  "shuffled_mae_mm": 216.01088625043644
+}

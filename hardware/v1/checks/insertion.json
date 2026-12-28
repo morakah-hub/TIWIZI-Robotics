@@ -1,0 +1,14 @@
+{
+ "shoulder servo down into turret": {},
+ "elbow servo into upper arm": {},
+ "upper arm over shoulder horns": {},
+ "wrist servo into forearm": {},
+ "forearm over elbow horns": {},
+ "yoke over wrist horns": {},
+ "roll servo onto yoke": {},
+ "gripper servo into gripper body": {},
+ "moving jaw over gripper horns": {},
+ "yaw servo onto tray": {},
+ "turret into housing": {},
+ "tray with servo up into housing": {}
+}

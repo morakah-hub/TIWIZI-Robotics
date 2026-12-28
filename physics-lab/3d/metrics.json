@@ -1,0 +1,97 @@
+{
+ "metrics": {
+  "n": 360,
+  "maeMm": 14.844,
+  "priorMm": 214.387,
+  "massG": 2.393,
+  "friction": 0.0062,
+  "families": {
+   "impact": {
+    "n": 60,
+    "maeMm": 11.274,
+    "priorMm": 126.697
+   },
+   "glance": {
+    "n": 60,
+    "maeMm": 11.265,
+    "priorMm": 211.615
+   },
+   "loft": {
+    "n": 60,
+    "maeMm": 29.519,
+    "priorMm": 447.575
+   },
+   "tip": {
+    "n": 60,
+    "maeMm": 14.746,
+    "priorMm": 139.734
+   },
+   "ramp": {
+    "n": 60,
+    "maeMm": 7.313,
+    "priorMm": 134.215
+   },
+   "gate": {
+    "n": 60,
+    "maeMm": 14.948,
+    "priorMm": 226.486
+   }
+  },
+  "trainN": 24000,
+  "worstMm": 543.545,
+  "worstScene": 69,
+  "worstAction": 2,
+  "medianMm": 4.806,
+  "massMaxG": 19.88,
+  "frictionMax": 0.0327,
+  "nObjects": 144,
+  "flaggedScenes": 32
+ },
+ "fit": {
+  "trainN": 24000,
+  "holdoutMassG": 2.560641646695977,
+  "holdoutFriction": 0.006470430983744502
+ },
+ "failures": [
+  "scene 4: B moved at all levels (no failure level)",
+  "scene 8: B moved at all levels (no failure level)",
+  "scene 10: B moved at all levels (no failure level)",
+  "scene 12: A never contacted static",
+  "scene 12: B moved at all levels (no failure level)",
+  "scene 16: B moved at all levels (no failure level)",
+  "scene 18: A never contacted static",
+  "scene 22: B moved at all levels (no failure level)",
+  "scene 23: B moved at all levels (no failure level)",
+  "scene 24: A never contacted static",
+  "scene 25: B moved at all levels (no failure level)",
+  "scene 26: B moved at all levels (no failure level)",
+  "scene 28: B moved at all levels (no failure level)",
+  "scene 31: B moved at all levels (no failure level)",
+  "scene 34: B moved at all levels (no failure level)",
+  "scene 38: B moved at all levels (no failure level)",
+  "scene 39: B moved at all levels (no failure level)",
+  "scene 40: B moved at all levels (no failure level)",
+  "scene 42: A never contacted static",
+  "scene 43: B moved at all levels (no failure level)",
+  "scene 44: B moved at all levels (no failure level)",
+  "scene 45: B moved at all levels (no failure level)",
+  "scene 46: B moved at all levels (no failure level)",
+  "scene 47: B moved at all levels (no failure level)",
+  "scene 48: A never contacted static",
+  "scene 49: B moved at all levels (no failure level)",
+  "scene 50: B moved at all levels (no failure level)",
+  "scene 52: B moved at all levels (no failure level)",
+  "scene 58: B moved at all levels (no failure level)",
+  "scene 60: B moved at all levels (no failure level)",
+  "scene 64: B moved at all levels (no failure level)",
+  "scene 65: B moved at all levels (no failure level)",
+  "scene 67: B moved at all levels (no failure level)"
+ ],
+ "limitations": [
+  "The real tracks are MuJoCo runs with sampled hidden parameters. They have not been validated against physical hardware.",
+  "measure() is a nonrotating 1D sliding fixture. It identifies only mass and Coulomb friction, not inertia, mass distribution (the top-heavy tip block), restitution, rolling resistance or contact stiffness.",
+  "Truth and prediction use the same solver and contact model, so the error reflects parameter estimation only, not model mismatch.",
+  "MuJoCo combines friction with max(): A-B contact uses max(muA,muB), and statics/floor at 0.06 never dominate. Torsional and rolling coefficients are fixed constants.",
+  "Contact interaction checks are sampled at 120 Hz. Force levels come from estimates, so a success/failure spread is not guaranteed."
+ ]
+}

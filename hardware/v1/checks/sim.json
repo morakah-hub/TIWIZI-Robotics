@@ -1,0 +1,116 @@
+{
+ "gravity_empty_200": {
+  "shoulder_mujoco": 0.605,
+  "shoulder_kin": 0.581,
+  "elbow_mujoco": 0.296,
+  "elbow_kin": 0.273,
+  "shoulder_with_spring_mujoco": 0.146,
+  "shoulder_with_spring_kin": 0.123
+ },
+ "gravity_empty_250": {
+  "shoulder_mujoco": 0.785,
+  "shoulder_kin": 0.762,
+  "elbow_mujoco": 0.356,
+  "elbow_kin": 0.333,
+  "shoulder_with_spring_mujoco": 0.246,
+  "shoulder_with_spring_kin": 0.223
+ },
+ "gravity_empty_270": {
+  "shoulder_mujoco": 0.857,
+  "shoulder_kin": 0.834,
+  "elbow_mujoco": 0.381,
+  "elbow_kin": 0.358,
+  "shoulder_with_spring_mujoco": 0.292,
+  "shoulder_with_spring_kin": 0.268
+ },
+ "sag_mm_kp18_spring_0g": [
+  -6.2,
+  -0.0,
+  -6.0
+ ],
+ "sag_mm_kp18_spring_100g": [
+  -8.5,
+  -0.0,
+  -9.1
+ ],
+ "sag_mm_kp18_no_spring_0g": [
+  -8.8,
+  -0.0,
+  -11.9
+ ],
+ "sag_mm_kp18_no_spring_100g": [
+  -13.6,
+  -0.0,
+  -20.0
+ ],
+ "sag_mm_kp998_spring_0g": [
+  -0.1,
+  0.0,
+  -0.1
+ ],
+ "sag_mm_kp998_spring_100g": [
+  -0.2,
+  0.0,
+  -0.2
+ ],
+ "sag_mm_kp998_no_spring_0g": [
+  -0.2,
+  -0.0,
+  -0.2
+ ],
+ "sag_mm_kp998_no_spring_100g": [
+  -0.6,
+  0.0,
+  -1.2
+ ],
+ "pick_sim": {
+  "limits_ok": true,
+  "grasp_error_mm": [
+   0.0,
+   -0.0,
+   0.1
+  ],
+  "lift_mm": 94.1,
+  "jaw_torque_Nm": 0.3,
+  "shoulder_torque_Nm": 0.48,
+  "elbow_torque_Nm": 0.56
+ },
+ "tags_overhead": {
+  "ids": [
+   2,
+   3,
+   4,
+   5
+  ],
+  "camera_mm": [
+   0.0,
+   -0.8,
+   619.7
+  ],
+  "true_mm": [
+   0,
+   0,
+   620
+  ],
+  "reproj_px": 0.76
+ },
+ "tags_side": {
+  "ids": [
+   0,
+   1,
+   4,
+   5
+  ],
+  "camera_mm": [
+   380.2,
+   214.7,
+   419.7
+  ],
+  "true_mm": [
+   380,
+   215,
+   420
+  ],
+  "reproj_px": 0.93
+ }
+}

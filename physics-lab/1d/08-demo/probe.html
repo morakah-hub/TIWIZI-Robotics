@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TIWIZI / Sensor bench</title>
+<style>
+:root{
+  --paper:#f4efe5;--card:#fbf9f4;--ink:#1c1d21;--muted:#5c6068;
+  --line:#ded6c6;--teal:#0e8a8a;--amber:#d99a0b;--dark:#161920;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--paper);color:var(--ink);
+  font:13px/1.4 "Segoe UI",system-ui,-apple-system,sans-serif;
+}
+h1,h2,h3{font-family:Georgia,"Times New Roman",serif;margin:0;font-weight:600;letter-spacing:-.01em}
+.wrap{max-width:1320px;margin:0 auto;padding:10px 16px 16px}
+header{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:10px;
+}
+.brand{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.brand h1{font-size:20px}
+.brand .slash{color:var(--muted);font-weight:400}
+.pill{
+  font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);
+  background:var(--card);color:var(--muted);white-space:nowrap;
+}
+.pill.teal{border-color:rgba(14,138,138,.35);color:var(--teal);background:rgba(14,138,138,.07)}
+.pill.amber{border-color:rgba(217,154,11,.4);color:#9a6b00;background:rgba(217,154,11,.1)}
+nav{display:flex;gap:6px;align-items:center}
+nav a{
+  text-decoration:none;color:var(--ink);padding:4px 10px;border-radius:6px;
+  border:1px solid transparent;font-size:12.5px;
+}
+nav a:hover{background:var(--card);border-color:var(--line)}
+nav a.active{background:var(--ink);color:#fbf9f4}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:10px;
+  padding:10px 12px;box-shadow:0 1px 2px rgba(28,29,33,.04);
+}
+.card-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  margin-bottom:8px;flex-wrap:wrap;
+}
+.card-head h2{font-size:15px}
+.sub{font-size:11.5px;color:var(--muted)}
+.controls{
+  display:grid;grid-template-columns:1.1fr 1.1fr 1.05fr auto;gap:12px;
+  align-items:center;margin-bottom:10px;
+}
+.guide{
+  grid-column:1/-1;font-size:12px;color:var(--muted);
+  display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding-bottom:6px;border-bottom:1px dashed var(--line);margin-bottom:-2px;
+}
+.ctrl label{display:flex;justify-content:space-between;font-size:12px;font-weight:600;margin-bottom:3px}
+.ctrl label span{font-family:Consolas,monospace;font-weight:600;color:var(--teal)}
+.ctrl.noise label span{color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--teal);margin:0;cursor:pointer}
+.ctrl.noise input[type=range]{accent-color:var(--ink)}
+.btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+button{
+  font:600 12px "Segoe UI",sans-serif;padding:6px 10px;border-radius:7px;
+  border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;
+}
+button:hover{border-color:#b8ae9b;background:#f7f3eb}
+button.primary{background:var(--teal);color:#fff;border-color:var(--teal)}
+button.primary:hover{background:#0b7575}
+button.sm{padding:3px 8px;font-size:11.5px}
+.grid{display:grid;grid-template-columns:1.38fr 1fr;gap:10px;align-items:start}
+.col{display:flex;flex-direction:column;gap:10px}
+.cam-bar{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.cam-bar input[type=range]{flex:1;min-width:130px}
+.mono{font-family:Consolas,"Courier New",monospace;font-variant-numeric:tabular-nums}
+.mask-block{margin-bottom:8px}
+.mask-block:last-of-type{margin-bottom:4px}
+.mask-meta{
+  display:flex;justify-content:space-between;align-items:center;gap:8px;
+  font-size:11.5px;margin-bottom:3px;flex-wrap:wrap;
+}
+.tag{display:inline-flex;align-items:center;gap:5px;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.dot.a{background:var(--teal)}.dot.b{background:var(--amber)}
+canvas.sensor{
+  display:block;width:100%;height:auto;aspect-ratio:640/48;
+  border-radius:6px;border:1px solid #2b303a;background:var(--dark);
+  image-rendering:pixelated;
+}
+.ruler{
+  display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);
+  margin-top:2px;padding:0 1px;
+}
+.touch-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.touch-box{
+  border:1px solid var(--line);border-radius:8px;padding:8px;background:#f7f3ea;
+}
+.touch-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.touch-stats{
+  display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin-top:4px;font-size:11.5px;
+}
+.stat-row{display:flex;justify-content:space-between;border-top:1px dotted var(--line);padding-top:3px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{font-size:11px;color:var(--muted);font-weight:600}
+tr:last-child td{border-bottom:none}
+.c-a{color:var(--teal);font-weight:600}.c-b{color:#9a6b00;font-weight:600}
+.err{font-size:10.5px;color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.kpi{
+  background:#f7f3ea;border:1px solid var(--line);border-radius:7px;padding:6px 7px;
+}
+.kpi .k{font-size:10.5px;color:var(--muted)}
+.kpi .v{font-size:14px;font-weight:700;margin-top:1px}
+.bar-wrap{margin-top:4px}
+.bar-legend{display:flex;gap:12px;font-size:11px;color:var(--muted);margin-top:4px;flex-wrap:wrap}
+.warn-note{
+  font-size:11px;color:#6c5723;background:#f4ebd4;border:1px solid #e2d1a7;
+  border-radius:6px;padding:4px 8px;margin-bottom:6px;
+}
+.unc-stats{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;flex-wrap:wrap;margin-top:4px}
+.err-box{color:#8f2424;background:#fae9e9;border:1px solid #e4b5b5;padding:10px;border-radius:8px;margin:10px 0}
+@media (max-width:1040px){
+  .controls{grid-template-columns:1fr 1fr}
+  .grid{grid-template-columns:1fr}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>TIWIZI <span class="slash">/</span> Sensor bench</h1>
+      <span class="pill">Live simulated camera &amp; touch</span>
+    </div>
+    <nav aria-label="Primary">
+      <a id="toRollout" style="font-weight:700;color:white;background:#096c70;padding:7px 12px;border-radius:6px" href="index.html">Replay this push →</a>
+      <a href="probe.html" class="active">Sensor bench</a>
+      <a href="transfer.html">Transfer</a>
+    </nav>
+  </header>
+
+  <div id="errBox"></div>
+
+  <section class="card controls">
+    <div class="guide">
+      <span>Vary hidden puck A mass &amp; stiffness or camera pixel jitter, then inspect live 640&times;48 binary masks, touch compression, inferred parameters, and the +300 mm push on puck B.</span>
+      <span class="mono" id="seedTag">seed #1</span>
+    </div>
+    <div class="ctrl">
+      <label for="slMass">Puck A hidden mass <span id="valMass" class="mono">0.400 kg</span></label>
+      <input id="slMass" type="range" min="0.16" max="0.65" step="0.005" value="0.40">
+    </div>
+    <div class="ctrl">
+      <label for="slStiff">Puck A hidden stiffness <span id="valStiff" class="mono">1200 N/m</span></label>
+      <input id="slStiff" type="range" min="300" max="2200" step="10" value="1200">
+    </div>
+    <div class="ctrl noise">
+      <label for="slNoise">Camera jitter scale <span id="valNoise" class="mono">1.0&times; (0.60 px)</span></label>
+      <input id="slNoise" type="range" min="0" max="3" step="0.1" value="1">
+    </div>
+    <div class="btns">
+      <button id="btnSeed" class="primary" type="button">Resample seed</button>
+      <button id="btnRand" type="button">Randomize objects</button>
+      <button id="btnReset" type="button">Reset</button>
+    </div>
+  </section>
+
+  <main class="grid">
+    <div class="col">
+      <section class="card">
+        <div class="card-head">
+          <h2>Simulated camera &mdash; 640&times;48 binary masks</h2>
+          <span class="sub">1.6 N calibration pulse (0&ndash;0.10 s), 1 m track, r = 12 px disk</span>
+        </div>
+        <div class="cam-bar">
+          <button id="btnPlay" class="sm primary" type="button">Pause</button>
+          <button id="btnStep" class="sm" type="button">Step +1</button>
+          <input id="slFrame" type="range" min="0" max="12" step="1" value="0" aria-label="Probe frame">
+          <span id="frameLabel" class="mono" style="font-size:12px;min-width:96px">f00 &middot; 0.00 s</span>
+          <span id="pulsePill" class="pill teal">1.6 N pulse</span>
+        </div>
+
+        <div class="mask-block">
+          <div class="mask-meta">
+            <span class="tag"><i class="dot a"></i>Puck A mask</span>
+            <span id="metaA" class="mono sub"></span>
+          </div>
+          <canvas id="cvA" class="sensor" width="640" height="48"></canvas>
+        </div>
+
+        <div class="mask-block">
+          <div class="mask-meta">
+            <span class="tag"><i class="dot b"></i>Puck B mask</span>
+            <span id="metaB" class="mono sub"></span>
+          </div>
+          <canvas id="cvB" class="sensor" width="640" height="48"></canvas>
+          <div class="ruler mono"><span>0.0 m</span><span>0.25 m</span><span>0.50 m</span><span>0.75 m</span><span>1.0 m</span></div>
+        </div>
+        <div class="sub">White vertical line shows centroid = mean lit pixel center / 640. Stored binary masks scrub deterministically across all 13 probe frames.</div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Simulated touch compression &amp; thermal probe</h2>
+          <span class="sub">Static loads 2 N, 4 N (&sigma; = 0.10 mm) &middot; thermometer (&sigma; = 0.35 &deg;C)</span>
+        </div>
+        <div class="touch-grid">
+          <div class="touch-box">
+            <div class="touch-top">
+              <span class="tag"><i class="dot a"></i>Puck A touch</span>
+              <span id="tempA" class="pill teal mono"></span>
+            </div>
+            <svg id="svgSpringA" viewBox="0 0 260 88" width="100%" height="88" role="img" aria-label="Puck A spring compression"></svg>
+            <div id="touchStatsA" class="touch-stats mono"></div>
+          </div>
+          <div class="touch-box">
+            <div class="touch-top">
+              <span class="tag"><i class="dot b"></i>Puck B touch</span>
+              <span id="tempB" class="pill amber mono"></span>
+            </div>
+            <svg id="svgSpringB" viewBox="0 0 260 88" width="100%" height="88" role="img" aria-label="Puck B spring compression"></svg>
+            <div id="touchStatsB" class="touch-stats mono"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card">
+        <div class="card-head">
+          <h2>Inferred vs. hidden truth</h2>
+          <span class="sub">2&times;16 raw features &rarr; infer(model, obs)</span>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Parameter</th><th>A True</th><th>A Est</th><th>B True</th><th>B Est</th></tr>
+          </thead>
+          <tbody id="paramBody" class="mono"></tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Mass A sensitivity (24 re-probes)</h2>
+          <span class="pill">10&ndash;90% empirical range</span>
+        </div>
+        <div class="warn-note">Repeat variability across 24 independent sensor re-probes of the same hidden object &mdash; <strong>not a calibrated confidence interval</strong>.</div>
+        <svg id="svgUnc" viewBox="0 0 420 68" width="100%" height="68" role="img" aria-label="Empirical repeat variability of estimated mass A"></svg>
+        <div id="uncStats" class="unc-stats mono"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Planned push to B (+300 mm goal)</h2>
+          <span class="sub">choose(est, 0.30) &rarr; rollout(est, F) vs rollout(truth, F)</span>
+        </div>
+        <div class="kpis mono">
+          <div class="kpi"><div class="k">Chosen F</div><div id="kForce" class="v">--</div></div>
+          <div class="kpi"><div class="k">Planned &Delta;xB</div><div id="kPlan" class="v">--</div></div>
+          <div class="kpi"><div class="k">Actual &Delta;xB</div><div id="kAct" class="v">--</div></div>
+          <div class="kpi"><div class="k">Goal error</div><div id="kErr" class="v">--</div></div>
+        </div>
+        <div class="bar-wrap">
+          <svg id="svgPlan" viewBox="0 0 420 74" width="100%" height="74" role="img" aria-label="Planned versus actual puck B displacement"></svg>
+          <div class="bar-legend">
+            <span><b style="color:var(--teal)">&#9632;</b> Planned (inferred model)</span>
+            <span><b style="color:var(--amber)">&#9632;</b> Actual (hidden truth)</span>
+            <span><b>|</b> Target +300 mm</span>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script src="data.js"></script>
+<script src="physics.js"></script>
+<script src="infer.js"></script><script src="bridge.js"></script>
+<script>
+(function(){
+  "use strict";
+  const W = 640, H = 48, R = 12, R2 = R * R;
+  const DT = 0.005, PROBE_F = 1.6, PROBE_STEPS = 120, PULSE_STEPS = 20, SAMPLE_EVERY = 10;
+  const BOUNDS = [[0.16, 0.65], [0.45, 1.5], [300, 2200], [18, 52]];
+  const GOAL_B = 0.30, XB0 = 0.62, N_REPROBE = 24;
+
+  const $ = id => document.getElementById(id);
+
+  function mulberry32(seed){
+    let a = seed | 0;
+    return function(){
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function randn(rng){
+    const u1 = Math.max(1e-12, rng()), u2 = rng();
+    return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+  }
+  function unif(rng, lo, hi){ return lo + rng() * (hi - lo); }
+
+  function probeTrajectory(p){
+    const m = p[0], b = p[1];
+    let x = 0.1, v = 0;
+    const xs = [x];
+    for(let s = 0; s < PROBE_STEPS; s++){
+      const F = s < PULSE_STEPS ? PROBE_F : 0;
+      v += DT * (F / m - b * v);
+      x += DT * v;
+      if((s + 1) % SAMPLE_EVERY === 0) xs.push(x);
+    }
+    return xs;
+  }
+
+  function rasterFrame(xTrue, rng, noiseScale, keepMask){
+    const sig = 0.6 * noiseScale;
+    const cx = xTrue * W + randn(rng) * sig;
+    const cy = 24 + randn(rng) * sig;
+    const mask = keepMask ? new Uint8Array(W * H) : null;
+    const i0 = Math.max(0, Math.floor(cx - R - 1));
+    const i1 = Math.min(W - 1, Math.ceil(cx + R + 1));
+    const j0 = Math.max(0, Math.floor(cy - R - 1));
+    const j1 = Math.min(H - 1, Math.ceil(cy + R + 1));
+    let sumX = 0, count = 0;
+    for(let j = j0; j <= j1; j++){
+      const dy = (j + 0.5) - cy, dy2 = dy * dy, row = j * W;
+      for(let i = i0; i <= i1; i++){
+        const dx = (i + 0.5) - cx;
+        if(dx * dx + dy2 <= R2){
+          if(mask) mask[row + i] = 1;
+          sumX += i + 0.5;
+          count++;
+        }
+      }
+    }
+    const xMeas = (count > 0 ? sumX / count : cx) / W;
+    return {xMeas, cx, cy, count, mask};
+  }
+
+  function runProbeSingle(p, xsTrue, rng, noiseScale, keepMasks){
+    const obs = new Array(16);
+    const frames = keepMasks ? new Array(13) : null;
+    for(let f = 0; f < 13; f++){
+      const r = rasterFrame(xsTrue[f], rng, noiseScale, keepMasks);
+      obs[f] = r.xMeas;
+      if(keepMasks) frames[f] = r;
+    }
+    obs[13] = 2 / p[2] + randn(rng) * 0.0001;
+    obs[14] = 4 / p[2] + randn(rng) * 0.0001;
+    obs[15] = p[3] + randn(rng) * 0.35;
+    return {obs, frames};
+  }
+
+  function quantile(sorted, q){
+    const pos = q * (sorted.length - 1);
+    const lo = Math.floor(pos), hi = Math.ceil(pos);
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+  }
+
+  function getInitialTruth(){
+    const c0 = window.LAB && window.LAB.cases && window.LAB.cases[0];
+    if(c0 && c0.truth && c0.truth.length === 2){
+      return [c0.truth[0].slice(0, 4), c0.truth[1].slice(0, 4)];
+    }
+    return [[0.405, 0.975, 1250, 35], [0.405, 0.975, 1250, 35]];
+  }
+
+  const state = {
+    initTruth: getInitialTruth(),
+    truth: null,
+    noiseScale: 1.0,
+    seed: 1,
+    objSeed: 101,
+    frame: 0,
+    playing: true,
+    timer: null,
+    run: null
+  };
+  state.truth = [state.initTruth[0].slice(), state.initTruth[1].slice()];
+
+  function checkDeps(){
+    const missing = [];
+    if(!window.LAB || !window.LAB.model) missing.push("data.js (window.LAB.model)");
+    if(!window.physics || !window.physics.rollout || !window.physics.choose) missing.push("physics.js (window.physics)");
+    if(typeof window.infer !== "function") missing.push("infer.js (window.infer)");
+    if(missing.length){
+      $("errBox").innerHTML = '<div class="err-box">Missing required scripts: ' + missing.join(", ") + "</div>";
+      return false;
+    }
+    return true;
+  }
+
+  function drawMask(canvas, frameData, xTrue, rgb){
+    const ctx = canvas.getContext("2d");
+    const img = ctx.createImageData(W, H);
+    const d = img.data;
+    const mask = frameData.mask;
+    for(let y = 0; y < H; y++){
+      const row = y * W;
+      for(let x = 0; x < W; x++){
+        const idx = row + x, o = idx * 4;
+        if(mask[idx]){
+          d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; d[o + 3] = 255;
+        } else if(x > 0 && x % 64 === 0){
+          d[o] = 42; d[o + 1] = 48; d[o + 2] = 58; d[o + 3] = 255;
+        } else if(y === 24 && (x & 3) === 0){
+          d[o] = 36; d[o + 1] = 41; d[o + 2] = 50; d[o + 3] = 255;
+        } else {
+          d[o] = 22; d[o + 1] = 25; d[o + 2] = 32; d[o + 3] = 255;
+        }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const mx = frameData.xMeas * W;
+    const tx = xTrue * W;
+    ctx.strokeStyle = "rgba(255,255,255,0.35)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 2]);
+    ctx.beginPath(); ctx.moveTo(tx, 0); ctx.lineTo(tx, H); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(mx, 0); ctx.lineTo(mx, H); ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(mx - 3, 0, 6, 3);
+    ctx.fillRect(mx - 3, H - 3, 6, 3);
+  }
+
+  function springPath(cx, yTop, yBot, coils){
+    const h = Math.max(8, yBot - yTop);
+    const step = h / (coils * 2);
+    let p = "M" + cx + "," + yTop + " L" + cx + "," + (yTop + 2);
+    for(let i = 0; i < coils * 2; i++){
+      const y = yTop + 2 + (i + 0.5) * ((h - 4) / (coils * 2));
+      const x = cx + (i % 2 === 0 ? -10 : 10);
+      p += " L" + x.toFixed(1) + "," + y.toFixed(1);
+    }
+    return p + " L" + cx + "," + (yBot - 2) + " L" + cx + "," + yBot;
+  }
+
+  function renderSpringSvg(svgEl, d2m, d4m, color){
+    const yBase = 72, y0 = 20, scale = 2.55;
+    const px2 = Math.max(1, Math.min(36, d2m * 1000 * scale));
+    const px4 = Math.max(1, Math.min(38, d4m * 1000 * scale));
+    const cols = [
+      {x: 44, yTop: y0, lbl: "0 N", loadH: 0},
+      {x: 130, yTop: y0 + px2, lbl: "2 N", loadH: 6},
+      {x: 216, yTop: y0 + px4, lbl: "4 N", loadH: 10}
+    ];
+    let s = '<line x1="12" y1="' + y0 + '" x2="248" y2="' + y0 + '" stroke="#cfc5b2" stroke-dasharray="3 3"/>';
+    s += '<line x1="12" y1="' + yBase + '" x2="248" y2="' + yBase + '" stroke="#9f9786" stroke-width="2"/>';
+    for(const c of cols){
+      s += '<path d="' + springPath(c.x, c.yTop, yBase, 5) + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linejoin="round"/>';
+      s += '<rect x="' + (c.x - 16) + '" y="' + (c.yTop - 4) + '" width="32" height="4" rx="1" fill="#1c1d21"/>';
+      if(c.loadH){
+        s += '<rect x="' + (c.x - 12) + '" y="' + (c.yTop - 4 - c.loadH) + '" width="24" height="' + c.loadH + '" rx="2" fill="' + color + '" opacity=".85"/>';
+        s += '<line x1="' + (c.x + 20) + '" y1="' + y0 + '" x2="' + (c.x + 20) + '" y2="' + c.yTop + '" stroke="#5c6068" stroke-width="1"/>';
+      }
+      s += '<text x="' + c.x + '" y="84" text-anchor="middle" font-size="10.5" fill="#5c6068" font-family="Consolas,monospace">' + c.lbl + "</text>";
+    }
+    svgEl.innerHTML = s;
+  }
+
+  function renderUncertaintySvg(svgEl, samples, p10, p90, estM, trueM){
+    const xL = 22, xR = 398, lo = BOUNDS[0][0], hi = BOUNDS[0][1];
+    const mapX = v => xL + Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * (xR - xL);
+    const x10 = mapX(p10), x90 = mapX(p90), xEst = mapX(estM), xTrue = mapX(trueM);
+    let s = '<line x1="' + xL + '" y1="42" x2="' + xR + '" y2="42" stroke="#cfc5b2" stroke-width="1.5"/>';
+    for(const t of [0.2, 0.3, 0.4, 0.5, 0.6]){
+      const xt = mapX(t);
+      s += '<line x1="' + xt.toFixed(1) + '" y1="39" x2="' + xt.toFixed(1) + '" y2="46" stroke="#9f9786"/>';
+      s += '<text x="' + xt.toFixed(1) + '" y="60" text-anchor="middle" font-size="10" fill="#5c6068" font-family="Consolas,monospace">' + t.toFixed(1) + " kg</text>";
+    }
+    s += '<rect x="' + x10.toFixed(1) + '" y="16" width="' + Math.max(2, x90 - x10).toFixed(1) + '" height="20" rx="4" fill="#0e8a8a" opacity=".18" stroke="#0e8a8a" stroke-width="1"/>';
+    for(let i = 0; i < samples.length; i++){
+      const sx = mapX(samples[i]);
+      const sy = 22 + (i % 3) * 4;
+      s += '<circle cx="' + sx.toFixed(1) + '" cy="' + sy + '" r="2.2" fill="#0e8a8a" opacity=".75"/>';
+    }
+    s += '<line x1="' + xTrue.toFixed(1) + '" y1="9" x2="' + xTrue.toFixed(1) + '" y2="44" stroke="#1c1d21" stroke-width="1.5" stroke-dasharray="3 2"/>';
+    s += '<text x="' + Math.min(xR - 18, Math.max(xL + 18, xTrue)).toFixed(1) + '" y="9" text-anchor="middle" font-size="9.5" fill="#1c1d21" font-family="Segoe UI,sans-serif">true</text>';
+    s += '<polygon points="' + xEst.toFixed(1) + ',35 ' + (xEst - 5).toFixed(1) + ',43 ' + (xEst + 5).toFixed(1) + ',43" fill="#d99a0b" stroke="#1c1d21" stroke-width=".7"/>';
+    svgEl.innerHTML = s;
+  }
+
+  function renderPlanSvg(svgEl, planMm, actMm, goalMm){
+    const xL = 56, xR = 404, maxMm = Math.max(450, Math.ceil(Math.max(planMm, actMm, goalMm) / 50) * 50 + 50);
+    const mapX = mm => xL + Math.max(0, Math.min(1, mm / maxMm)) * (xR - xL);
+    const xg = mapX(goalMm), xp = mapX(planMm), xa = mapX(actMm);
+    let s = "";
+    for(let mm = 0; mm <= maxMm; mm += 100){
+      const x = mapX(mm);
+      s += '<line x1="' + x.toFixed(1) + '" y1="8" x2="' + x.toFixed(1) + '" y2="54" stroke="#ece5d6"/>';
+      s += '<text x="' + x.toFixed(1) + '" y="68" text-anchor="middle" font-size="10" fill="#5c6068" font-family="Consolas,monospace">' + mm + "</text>";
+    }
+    s += '<text x="4" y="24" font-size="11" fill="#5c6068">Planned</text>';
+    s += '<rect x="' + xL + '" y="13" width="' + Math.max(1, xp - xL).toFixed(1) + '" height="14" rx="3" fill="#0e8a8a" opacity=".82"/>';
+    s += '<text x="4" y="46" font-size="11" fill="#5c6068">Actual</text>';
+    s += '<rect x="' + xL + '" y="35" width="' + Math.max(1, xa - xL).toFixed(1) + '" height="14" rx="3" fill="#d99a0b" opacity=".9"/>';
+    s += '<line x1="' + xg.toFixed(1) + '" y1="6" x2="' + xg.toFixed(1) + '" y2="56" stroke="#1c1d21" stroke-width="1.6" stroke-dasharray="3 2"/>';
+    s += '<text x="' + Math.min(xR - 22, xg).toFixed(1) + '" y="9" text-anchor="middle" font-size="9.5" fill="#1c1d21">+300 mm</text>';
+    svgEl.innerHTML = s;
+  }
+
+  function renderFrame(){
+    if(!state.run) return;
+    const f = state.frame;
+    const r = state.run;
+    const fA = r.probeA.frames[f], fB = r.probeB.frames[f];
+    const tSec = f * 0.05;
+    $("slFrame").value = String(f);
+    $("frameLabel").textContent = "f" + String(f).padStart(2, "0") + " \u00b7 " + tSec.toFixed(2) + " s";
+    const pulse = f <= 2;
+    $("pulsePill").textContent = pulse ? "1.6 N pulse" : "coasting";
+    $("pulsePill").className = "pill" + (pulse ? " teal" : "");
+
+    drawMask($("cvA"), fA, r.xsA[f], [14, 138, 138]);
+    drawMask($("cvB"), fB, r.xsB[f], [217, 154, 11]);
+    const eA = (fA.xMeas - r.xsA[f]) * 1000;
+    const eB = (fB.xMeas - r.xsB[f]) * 1000;
+    $("metaA").textContent = "x_cam " + fA.xMeas.toFixed(4) + " m (err " + (eA >= 0 ? "+" : "") + eA.toFixed(2) + " mm) \u00b7 " + fA.count + " px";
+    $("metaB").textContent = "x_cam " + fB.xMeas.toFixed(4) + " m (err " + (eB >= 0 ? "+" : "") + eB.toFixed(2) + " mm) \u00b7 " + fB.count + " px";
+  }
+
+  function recompute(){
+    if(!checkDeps()) return;
+    const truth = [state.truth[0].slice(), state.truth[1].slice()];
+    const xsA = probeTrajectory(truth[0]);
+    const xsB = probeTrajectory(truth[1]);
+
+    const rngA = mulberry32((state.seed * 7919 + 17) | 0);
+    const rngB = mulberry32((state.seed * 7919 + 503) | 0);
+    const probeA = runProbeSingle(truth[0], xsA, rngA, state.noiseScale, true);
+    const probeB = runProbeSingle(truth[1], xsB, rngB, state.noiseScale, true);
+
+    const obsPair = [probeA.obs.slice(), probeB.obs.slice()];
+    window.TIWIZIbridge.send(truth,obsPair);const est = window.infer(window.LAB.model, obsPair);
+
+    const rawF = window.physics.choose(est, GOAL_B);
+    const chosenF = Array.isArray(rawF) ? rawF[0] : rawF;
+    const planTraj = window.physics.rollout(est, chosenF);
+    const trueTraj = window.physics.rollout(truth, chosenF);
+    const planDisp = planTraj[planTraj.length - 1][3] - XB0;
+    const actDisp = trueTraj[trueTraj.length - 1][3] - XB0;
+
+    const massSamples = new Array(N_REPROBE);
+    for(let i = 0; i < N_REPROBE; i++){
+      const sBase = ((state.seed + 1) * 10007 + (i + 1) * 97) | 0;
+      const pA = runProbeSingle(truth[0], xsA, mulberry32(sBase), state.noiseScale, false);
+      const pB = runProbeSingle(truth[1], xsB, mulberry32(sBase + 4999), state.noiseScale, false);
+      const e = window.infer(window.LAB.model, [pA.obs, pB.obs]);
+      massSamples[i] = e[0][0];
+    }
+    const sortedM = massSamples.slice().sort((a, b) => a - b);
+    const p10 = quantile(sortedM, 0.10), p90 = quantile(sortedM, 0.90);
+
+    state.run = {truth, xsA, xsB, probeA, probeB, est, chosenF, planDisp, actDisp, sortedM, p10, p90};
+
+    $("valMass").textContent = truth[0][0].toFixed(3) + " kg";
+    $("valStiff").textContent = Math.round(truth[0][2]) + " N/m";
+    $("valNoise").textContent = state.noiseScale.toFixed(1) + "\u00d7 (" + (0.6 * state.noiseScale).toFixed(2) + " px)";
+    $("seedTag").textContent = "seed #" + state.seed;
+
+    renderFrame();
+
+    const oA = probeA.obs, oB = probeB.obs;
+    $("tempA").textContent = oA[15].toFixed(1) + " \u00b0C";
+    $("tempB").textContent = oB[15].toFixed(1) + " \u00b0C";
+    renderSpringSvg($("svgSpringA"), oA[13], oA[14], "#0e8a8a");
+    renderSpringSvg($("svgSpringB"), oB[13], oB[14], "#d99a0b");
+    $("touchStatsA").innerHTML =
+      '<div class="stat-row"><span>2 N</span><span>' + (oA[13] * 1000).toFixed(2) + " mm</span></div>" +
+      '<div class="stat-row"><span>4 N</span><span>' + (oA[14] * 1000).toFixed(2) + " mm</span></div>";
+    $("touchStatsB").innerHTML =
+      '<div class="stat-row"><span>2 N</span><span>' + (oB[13] * 1000).toFixed(2) + " mm</span></div>" +
+      '<div class="stat-row"><span>4 N</span><span>' + (oB[14] * 1000).toFixed(2) + " mm</span></div>";
+
+    const specs = [
+      ["Mass m (kg)", 0, 3],
+      ["Viscous b (1/s)", 1, 3],
+      ["Stiffness k (N/m)", 2, 0],
+      ["Temp T (\u00b0C)", 3, 1]
+    ];
+    $("paramBody").innerHTML = specs.map(([label, idx, dec]) => {
+      const tA = truth[0][idx], eA = est[0][idx], tB = truth[1][idx], eB = est[1][idx];
+      const dA = eA - tA, dB = eB - tB;
+      return "<tr><td>" + label + "</td>" +
+        "<td>" + tA.toFixed(dec) + "</td>" +
+        '<td class="c-a">' + eA.toFixed(dec) + ' <span class="err">(' + (dA >= 0 ? "+" : "") + dA.toFixed(dec) + ")</span></td>" +
+        "<td>" + tB.toFixed(dec) + "</td>" +
+        '<td class="c-b">' + eB.toFixed(dec) + ' <span class="err">(' + (dB >= 0 ? "+" : "") + dB.toFixed(dec) + ")</span></td></tr>";
+    }).join("");
+
+    renderUncertaintySvg($("svgUnc"), sortedM, p10, p90, est[0][0], truth[0][0]);
+    $("uncStats").innerHTML =
+      "<span>10\u201390%: <b>" + p10.toFixed(3) + "\u2013" + p90.toFixed(3) + " kg</b></span>" +
+      "<span>Width: <b>" + ((p90 - p10) * 1000).toFixed(1) + " g</b></span>" +
+      "<span>Est: <b>" + est[0][0].toFixed(3) + " kg</b></span>" +
+      "<span>True: <b>" + truth[0][0].toFixed(3) + " kg</b></span>";
+
+    const planMm = planDisp * 1000, actMm = actDisp * 1000, errMm = actMm - GOAL_B * 1000;
+    $("kForce").textContent = chosenF.toFixed(1) + " N";
+    $("kPlan").textContent = (planMm >= 0 ? "+" : "") + planMm.toFixed(1) + " mm";
+    $("kAct").textContent = (actMm >= 0 ? "+" : "") + actMm.toFixed(1) + " mm";
+    $("kErr").textContent = (errMm >= 0 ? "+" : "") + errMm.toFixed(1) + " mm";
+    renderPlanSvg($("svgPlan"), planMm, actMm, GOAL_B * 1000);
+  }
+
+  function syncSliders(){
+    $("slMass").value = String(state.truth[0][0]);
+    $("slStiff").value = String(Math.round(state.truth[0][2]));
+    $("slNoise").value = String(state.noiseScale);
+  }
+
+  function setPlaying(on){
+    state.playing = on;
+    $("btnPlay").textContent = on ? "Pause" : "Play";
+    if(state.timer){ clearInterval(state.timer); state.timer = null; }
+    if(on){
+      state.timer = setInterval(() => {
+        state.frame = (state.frame + 1) % 13;
+        renderFrame();
+      }, 140);
+    }
+  }
+
+  $("slMass").addEventListener("input", e => {
+    state.truth[0][0] = parseFloat(e.target.value);
+    recompute();
+  });
+  $("slStiff").addEventListener("input", e => {
+    state.truth[0][2] = parseFloat(e.target.value);
+    recompute();
+  });
+  $("slNoise").addEventListener("input", e => {
+    state.noiseScale = parseFloat(e.target.value);
+    recompute();
+  });
+  $("btnSeed").addEventListener("click", () => {
+    state.seed += 1;
+    recompute();
+  });
+  $("btnRand").addEventListener("click", () => {
+    state.objSeed += 1;
+    const rng = mulberry32((state.objSeed * 2654435761) | 0);
+    state.truth = [
+      BOUNDS.map(b => unif(rng, b[0], b[1])),
+      BOUNDS.map(b => unif(rng, b[0], b[1]))
+    ];
+    state.seed += 1;
+    syncSliders();
+    recompute();
+  });
+  $("btnReset").addEventListener("click", () => {
+    state.truth = [state.initTruth[0].slice(), state.initTruth[1].slice()];
+    state.noiseScale = 1.0;
+    state.seed = 1;
+    state.frame = 0;
+    syncSliders();
+    recompute();
+  });
+  $("btnPlay").addEventListener("click", () => setPlaying(!state.playing));
+  $("btnStep").addEventListener("click", () => {
+    setPlaying(false);
+    state.frame = (state.frame + 1) % 13;
+    renderFrame();
+  });
+  $("slFrame").addEventListener("input", e => {
+    setPlaying(false);
+    state.frame = parseInt(e.target.value, 10) || 0;
+    renderFrame();
+  });
+
+  syncSliders();
+  recompute();
+  setPlaying(true);
+})();
+</script>
+</body>
+</html>

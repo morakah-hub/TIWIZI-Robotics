@@ -1,0 +1,221 @@
+{
+ "pick_300": {
+  "overlaps": [],
+  "min_gap": [
+   63.0,
+   "yaw_bearing / upper_arm"
+  ],
+  "table_clear": [
+   11.0,
+   "grip_jaws"
+  ],
+  "q": [
+   0,
+   25.6,
+   -49.2,
+   -66.4
+  ],
+  "in_limits": true
+ },
+ "lift_300": {
+  "overlaps": [],
+  "min_gap": [
+   63.0,
+   "yaw_bearing / upper_arm"
+  ],
+  "table_clear": [
+   111.0,
+   "grip_jaws"
+  ],
+  "q": [
+   0,
+   34.9,
+   -31.2,
+   -93.7
+  ],
+  "in_limits": true
+ },
+ "place_180_yaw60": {
+  "overlaps": [],
+  "min_gap": [
+   41.2,
+   "base_plate / grip_jaws"
+  ],
+  "table_clear": [
+   11.0,
+   "grip_jaws"
+  ],
+  "q": [
+   60,
+   58.5,
+   -113.9,
+   -34.7
+  ],
+  "in_limits": true
+ },
+ "full_extension": {
+  "overlaps": [],
+  "min_gap": [
+   63.0,
+   "base_housing / upper_arm"
+  ],
+  "table_clear": [
+   116.0,
+   "grip_palm"
+  ],
+  "q": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "in_limits": true
+ },
+ "tight_fold_limit": {
+  "overlaps": [],
+  "min_gap": [
+   63.0,
+   "yaw_bearing / upper_arm"
+  ],
+  "table_clear": [
+   133.0,
+   "upper_arm"
+  ],
+  "q": [
+   0,
+   115,
+   -140,
+   60
+  ],
+  "in_limits": true
+ },
+ "wrist_limit": {
+  "overlaps": [],
+  "min_gap": [
+   63.0,
+   "yaw_bearing / upper_arm"
+  ],
+  "table_clear": [
+   133.0,
+   "upper_arm"
+  ],
+  "q": [
+   0,
+   60,
+   -30,
+   -110
+  ],
+  "in_limits": true
+ },
+ "negative_control": {
+  "q": [
+   0,
+   80,
+   -170,
+   0
+  ],
+  "detected": true,
+  "overlaps": [
+   [
+    "base_plate",
+    "grip_jaws",
+    914.2
+   ],
+   [
+    "base_housing",
+    "grip_palm",
+    704.4
+   ],
+   [
+    "yaw_servo",
+    "grip_jaws",
+    3385.2
+   ],
+   [
+    "yaw_bearing",
+    "grip_palm",
+    501.7
+   ]
+  ]
+ },
+ "open_jaws_around_part": {
+  "overlaps": [],
+  "min_gap": [
+   63.0,
+   "yaw_bearing / upper_arm"
+  ],
+  "table_clear": [
+   11.0,
+   "grip_jaws"
+  ]
+ },
+ "path_joint_limits": {
+  "points": 67,
+  "ok": true,
+  "margin_deg": {
+   "q2": 30.6,
+   "q3": 26.1,
+   "q4": 16.3
+  }
+ },
+ "path_solid_overlap": {
+  "poses": 17,
+  "bad": []
+ },
+ "cad_mass_g": {
+  "base_housing": 166.0,
+  "turret": 119.0,
+  "upper_arm": 77.0,
+  "forearm": 56.0,
+  "tool_yoke": 21.0,
+  "grip_plate": 15.0,
+  "grip_palm": 21.0,
+  "grip_jaws": 27.0
+ },
+ "tipping_pick_300": {
+  "overturn_Nm": 0.7,
+  "resist_Nm": 0.9,
+  "ratio": 1.28
+ },
+ "tipping_full_extension": {
+  "overturn_Nm": 1.02,
+  "resist_Nm": 0.9,
+  "ratio": 0.88
+ },
+ "yaw_inertial_Nm": 0.16,
+ "bolt_tension_N": 6.7,
+ "cable": {
+  "joints": {
+   "q2": {
+    "longest_chord_mm": 92,
+    "loop_length_mm": 105
+   },
+   "q3": {
+    "longest_chord_mm": 98,
+    "loop_length_mm": 113
+   },
+   "q4": {
+    "longest_chord_mm": 98,
+    "loop_length_mm": 113
+   }
+  },
+  "shoulder_to_elbow_lead_mm": 214,
+  "supplied_lead_mm": 150
+ },
+ "load_crosscheck": {
+  "pick_300": {
+   "shoulder_cad_Nm": 1.16,
+   "shoulder_model_Nm": 1.16,
+   "shoulder_model_max_Nm": 1.38,
+   "elbow_cad_Nm": 0.46,
+   "elbow_model_Nm": 0.47
+  },
+  "full_extension": {
+   "shoulder_cad_Nm": 1.49,
+   "shoulder_model_Nm": 1.48,
+   "shoulder_model_max_Nm": 1.74,
+   "elbow_cad_Nm": 0.72,
+   "elbow_model_Nm": 0.71
+  }
+ }
+}

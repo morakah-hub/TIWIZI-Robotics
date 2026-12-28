@@ -1,0 +1,254 @@
+{
+  "pass": true,
+  "integrity": {
+    "scenes_total": 72,
+    "trials_total": 360,
+    "family_scene_counts": {
+      "impact": 12,
+      "glance": 12,
+      "loft": 12,
+      "tip": 12,
+      "ramp": 12,
+      "gate": 12
+    },
+    "unexpected_families": [],
+    "shapes_seen": [
+      "box",
+      "cylinder",
+      "sphere"
+    ],
+    "has_required_shapes": true,
+    "tracks_checked": 1080,
+    "tracks_valid_61x14": 1080,
+    "pose_values_total": 922572,
+    "pose_values_finite": 922572,
+    "quats_checked": 131796,
+    "quats_bad_tol_1e-3": 0,
+    "max_quat_norm_err": 8e-06,
+    "bad_obs_count": 0,
+    "truth_param_oob_count": 0,
+    "issues_count": 0,
+    "issues_sample": []
+  },
+  "reproduced_metrics": {
+    "n": 360,
+    "mae_mm": 14.8441,
+    "prior_mae_mm": 214.387,
+    "median_mm": 4.8056,
+    "prior_median_mm": 98.5821,
+    "mean_gain_mm": 199.5429,
+    "median_gain_mm": 89.4593,
+    "frac_improved": 0.9917,
+    "improved_count": 357,
+    "mass_mae_g": 2.3931,
+    "friction_mae": 0.00615,
+    "reported_metrics": {
+      "n": 360,
+      "maeMm": 14.844,
+      "priorMm": 214.387,
+      "massG": 2.393,
+      "friction": 0.0062,
+      "trainN": 24000
+    },
+    "vs_reported": {
+      "n_match": true,
+      "mae_mm_abs_diff": 0.0001,
+      "prior_mm_abs_diff": 0.0,
+      "mass_g_abs_diff": 0.0001,
+      "friction_abs_diff": 5e-05,
+      "family_mismatches": []
+    }
+  },
+  "cluster_bootstrap_gain": {
+    "mean_mm": 199.5429,
+    "ci95_mm": [
+      151.3296,
+      253.0641
+    ],
+    "se_mm": 25.8538,
+    "p_le_0": 0.0,
+    "n_clusters": 72,
+    "n_boot": 10000
+  },
+  "worst_5_trials": [
+    {
+      "scene_id": 69,
+      "family": "loft",
+      "action_idx": 2,
+      "force_N": 7.964,
+      "pred_err_mm": 543.545,
+      "prior_err_mm": 1199.425,
+      "gain_mm": 655.88
+    },
+    {
+      "scene_id": 72,
+      "family": "gate",
+      "action_idx": 4,
+      "force_N": 13.252,
+      "pred_err_mm": 387.736,
+      "prior_err_mm": 1144.381,
+      "gain_mm": 756.646
+    },
+    {
+      "scene_id": 21,
+      "family": "loft",
+      "action_idx": 2,
+      "force_N": 8.742,
+      "pred_err_mm": 306.757,
+      "prior_err_mm": 442.874,
+      "gain_mm": 136.117
+    },
+    {
+      "scene_id": 15,
+      "family": "loft",
+      "action_idx": 3,
+      "force_N": 10.982,
+      "pred_err_mm": 245.251,
+      "prior_err_mm": 600.107,
+      "gain_mm": 354.856
+    },
+    {
+      "scene_id": 37,
+      "family": "impact",
+      "action_idx": 4,
+      "force_N": 8.068,
+      "pred_err_mm": 139.531,
+      "prior_err_mm": 163.926,
+      "gain_mm": 24.394
+    }
+  ],
+  "family_breakdown": {
+    "impact": {
+      "scenes": 12,
+      "n": 60,
+      "mae_mm": 11.2739,
+      "prior_mae_mm": 126.6969,
+      "median_mm": 4.5513,
+      "prior_median_mm": 78.0962,
+      "mean_gain_mm": 115.4231,
+      "frac_improved": 0.9833,
+      "reported_mae_diff_mm": 0.0001,
+      "reported_prior_diff_mm": 0.0001
+    },
+    "glance": {
+      "scenes": 12,
+      "n": 60,
+      "mae_mm": 11.2648,
+      "prior_mae_mm": 211.6153,
+      "median_mm": 8.98,
+      "prior_median_mm": 152.2409,
+      "mean_gain_mm": 200.3505,
+      "frac_improved": 1.0,
+      "reported_mae_diff_mm": 0.0002,
+      "reported_prior_diff_mm": 0.0003
+    },
+    "loft": {
+      "scenes": 12,
+      "n": 60,
+      "mae_mm": 29.5193,
+      "prior_mae_mm": 447.5752,
+      "median_mm": 4.8996,
+      "prior_median_mm": 270.1072,
+      "mean_gain_mm": 418.0559,
+      "frac_improved": 0.9833,
+      "reported_mae_diff_mm": 0.0003,
+      "reported_prior_diff_mm": 0.0002
+    },
+    "tip": {
+      "scenes": 12,
+      "n": 60,
+      "mae_mm": 14.746,
+      "prior_mae_mm": 139.7337,
+      "median_mm": 4.5588,
+      "prior_median_mm": 86.898,
+      "mean_gain_mm": 124.9877,
+      "frac_improved": 0.9833,
+      "reported_mae_diff_mm": 0.0,
+      "reported_prior_diff_mm": 0.0003
+    },
+    "ramp": {
+      "scenes": 12,
+      "n": 60,
+      "mae_mm": 7.3131,
+      "prior_mae_mm": 134.2154,
+      "median_mm": 4.1209,
+      "prior_median_mm": 93.8952,
+      "mean_gain_mm": 126.9023,
+      "frac_improved": 1.0,
+      "reported_mae_diff_mm": 0.0001,
+      "reported_prior_diff_mm": 0.0004
+    },
+    "gate": {
+      "scenes": 12,
+      "n": 60,
+      "mae_mm": 14.9477,
+      "prior_mae_mm": 226.4855,
+      "median_mm": 3.6981,
+      "prior_median_mm": 83.3224,
+      "mean_gain_mm": 211.5378,
+      "frac_improved": 1.0,
+      "reported_mae_diff_mm": 0.0003,
+      "reported_prior_diff_mm": 0.0005
+    }
+  },
+  "goal_task_180mm_B": {
+    "target_mm": 180.0,
+    "scenes": 72,
+    "pred_mae_mm": 97.2236,
+    "prior_mae_mm": 183.6965,
+    "oracle_mae_mm": 94.9417,
+    "pred_median_mm": 88.0027,
+    "prior_median_mm": 143.3673,
+    "mean_gain_mm": 86.4729,
+    "frac_improved": 0.5,
+    "frac_tied": 0.4722,
+    "pred_oracle_match_count": 65,
+    "prior_oracle_match_count": 34,
+    "scene_bootstrap_gain": {
+      "mean_mm": 86.4729,
+      "ci95_mm": [
+        48.1079,
+        134.8346
+      ],
+      "se_mm": 22.3375,
+      "p_le_0": 0.0,
+      "n_clusters": 72,
+      "n_boot": 10000
+    },
+    "active_B_subset": {
+      "scenes": 72,
+      "pred_mae_mm": 97.2236,
+      "prior_mae_mm": 183.6965,
+      "mean_gain_mm": 86.4729,
+      "frac_improved": 0.5
+    }
+  },
+  "motion_diagnostics_real": {
+    "thresholds": {
+      "stationary_m": 0.005,
+      "delta_yz_m": 0.025,
+      "rotation_deg": 5.0
+    },
+    "stationary_B_trials": 103,
+    "stationary_B_scenes": 0,
+    "degenerate_no_motion_A_trials": 0,
+    "min_A_max_disp_m": 0.01928,
+    "degenerate_no_motion_A_sample": [],
+    "trajectories_z_change_gt_25mm": {
+      "any": 161,
+      "A": 161,
+      "B": 8
+    },
+    "trajectories_y_change_gt_25mm": {
+      "any": 140,
+      "A": 115,
+      "B": 83
+    },
+    "trajectories_rotated_gt_5deg": {
+      "any": 276,
+      "A": 261,
+      "B": 156
+    },
+    "trajectories_all_three_any_body": 18
+  }
+}

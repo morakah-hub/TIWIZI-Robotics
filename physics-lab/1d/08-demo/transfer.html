@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TIWIZI / Transfer</title>
+<style>
+:root{
+  --bg:#f4f1ea;--card:#fcfaf5;--rail:#efeae0;--line:#ddd6c7;
+  --ink:#17191a;--muted:#5b6163;--teal:#0b6e6e;--teal-s:#d8eceb;
+  --org:#d66418;--org-s:#f8e2d0;--warn:#9a3f10;--warn-bg:#fdf0e6;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.app{max-width:1320px;margin:0 auto;padding:10px 14px 12px;display:flex;flex-direction:column;gap:8px}
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:7px}
+.brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:17px;letter-spacing:.04em;font-weight:750}
+h1 span{color:var(--teal)}
+.sub{color:var(--muted);font-size:13px;font-weight:500}
+.nav{display:flex;align-items:center;gap:8px}
+button,select,a.btn{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 9px;cursor:pointer;text-decoration:none;transition:border-color .15s,background .15s}
+button:hover,select:hover,a.btn:hover{border-color:#b6ae9d;background:#fff}
+button.pri{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+button.pri:hover{background:#085959;border-color:#085959}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 11px}
+.ctl{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.ctl label{font-size:11.5px;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.sep{width:1px;height:20px;background:var(--line)}
+input[type=range]{accent-color:var(--teal);width:118px;cursor:pointer}
+#tSlider{width:128px;accent-color:var(--ink)}
+.val{font-variant-numeric:tabular-nums;font-weight:700;min-width:44px}
+.strip{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 11px}
+.expl{margin:0;font-size:12px;color:var(--muted);max-width:640px}
+.expl b{color:var(--ink)}
+.verdict{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px;font-weight:600}
+.pill{padding:2px 8px;border-radius:99px;font-variant-numeric:tabular-nums;border:1px solid transparent}
+.pill.teal{background:var(--teal-s);color:#064a4a;border-color:#b2dad8}
+.pill.org{background:var(--org-s);color:#8a3b08;border-color:#eec5a7}
+.pill.warn{background:var(--warn-bg);color:var(--warn);border-color:#eab996}
+.pill.neu{background:var(--rail);color:var(--ink);border-color:var(--line)}
+.tracks{display:flex;flex-direction:column;gap:7px}
+.row{display:grid;grid-template-columns:252px 1fr;gap:10px;align-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.row.adapt{border-left:3px solid var(--teal)}
+.row.replay{border-left:3px solid var(--org)}
+.row.demo{border-left:3px solid var(--ink)}
+.meta{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.mtitle{font-weight:750;font-size:13px}
+.ftag{font-variant-numeric:tabular-nums;font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:4px;background:var(--rail);border:1px solid var(--line)}
+.adapt .ftag{background:var(--teal-s);color:#064a4a;border-color:#b2dad8}
+.replay .ftag{background:var(--org-s);color:#8a3b08;border-color:#eec5a7}
+.mstats{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.mstats b{color:var(--ink)}
+.cvwrap{position:relative;height:78px;min-width:0}
+.velrow .cvwrap{height:94px}
+canvas{display:block;width:100%;height:100%}
+.vleg{display:flex;flex-direction:column;gap:2px;font-size:11.5px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.vleg span{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.sw{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.modal{position:fixed;inset:0;background:rgba(23,25,26,.42);display:flex;align-items:center;justify-content:center;padding:14px;z-index:20}
+.modal[hidden]{display:none}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:10px;max-width:620px;width:100%;padding:14px 16px;box-shadow:0 14px 36px rgba(0,0,0,.18)}
+.shead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.shead h2{margin:0;font-size:14.5px}
+table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:5px 7px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:650;font-size:11px;text-transform:uppercase}
+.note{margin:8px 0 0;font-size:11.5px;color:var(--muted)}
+@media (max-width:860px){
+  .row{grid-template-columns:1fr;gap:5px}
+  .cvwrap{height:76px}
+  .velrow .cvwrap{height:106px}
+  .sep{display:none}
+  input[type=range],#tSlider{width:100px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <h1>TIWIZI <span>/ Transfer</span></h1>
+      <div class="sub">Can you copy the outcome instead of the force?</div>
+    </div>
+    <div class="nav">
+      <button id="massBtn" type="button" aria-expanded="false">Observed vs Est. Masses</button>
+      <a class="btn" href="index.html">&larr; Main Lab</a>
+    </div>
+  </header>
+
+  <section class="bar">
+    <div class="ctl"><label for="srcSel">Source</label><select id="srcSel"></select></div>
+    <div class="ctl"><label for="recSel">Recipient</label><select id="recSel"></select></div>
+    <button id="pairBtn" type="button">New pair</button>
+    <div class="sep"></div>
+    <div class="ctl">
+      <label for="fSlider">Demo Force</label>
+      <input id="fSlider" type="range" min="1" max="8" step="0.1" value="4">
+      <span id="fVal" class="val">4.0 N</span>
+    </div>
+    <div class="sep"></div>
+    <button id="rerunBtn" class="pri" type="button">Rerun</button>
+    <button id="playBtn" type="button">Pause</button>
+    <div class="ctl">
+      <label for="tSlider">Time</label>
+      <input id="tSlider" type="range" min="0" max="2" step="0.01" value="0">
+      <span id="tVal" class="val">0.00 s</span>
+    </div>
+  </section>
+
+  <section class="strip">
+    <p class="expl"><b>Endpoint transfer only, not imitation learning.</b> We measure B's final 2 s shift from your demo, infer the recipient's physics from probe data, and pick one force to match that distance.</p>
+    <div id="verdict" class="verdict"></div>
+  </section>
+
+  <main class="tracks">
+    <section class="row demo">
+      <div class="meta">
+        <div class="mhead"><span class="mtitle" id="demoTitle">1. Source Demo</span><span class="ftag" id="demoF"></span></div>
+        <div class="mstats" id="demoStats"></div>
+      </div>
+      <div class="cvwrap"><canvas id="cvDemo"></canvas></div>
+    </section>
+
+    <section class="row replay">
+      <div class="meta">
+        <div class="mhead"><span class="mtitle" id="repTitle">2. Same Force Replay</span><span class="ftag" id="repF"></span></div>
+        <div class="mstats" id="repStats"></div>
+      </div>
+      <div class="cvwrap"><canvas id="cvReplay"></canvas></div>
+    </section>
+
+    <section class="row adapt">
+      <div class="meta">
+        <div class="mhead"><span class="mtitle" id="adpTitle">3. Adapted Transfer</span><span class="ftag" id="adpF"></span></div>
+        <div class="mstats" id="adpStats"></div>
+      </div>
+      <div class="cvwrap"><canvas id="cvAdapt"></canvas></div>
+    </section>
+
+    <section class="row velrow">
+      <div class="meta">
+        <div class="mhead"><span class="mtitle">Target Puck Velocity v<sub>B</sub>(t)</span></div>
+        <p class="expl" style="font-size:11px">Matching endpoint shift does not copy B's speed curve across different pairs.</p>
+        <div class="vleg" id="velLeg"></div>
+      </div>
+      <div class="cvwrap"><canvas id="cvVel"></canvas></div>
+    </section>
+  </main>
+</div>
+
+<div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="sheet">
+    <div class="shead">
+      <h2 id="mTitle">Exact Observed vs Estimated Masses &amp; Parameters</h2>
+      <button id="closeBtn" type="button">Close</button>
+    </div>
+    <div id="massBody"></div>
+    <p class="note">Hidden truth is used solely to simulate observed pushes and score outcomes; planning uses only probe observations via <code>infer(model, obs)</code> + <code>physics.choose</code>.</p>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="physics.js"></script>
+<script src="infer.js"></script>
+<script>
+(function(){
+"use strict";
+const LAB=window.LAB, PHY=window.physics, INF=window.infer;
+if(!LAB||!PHY||!INF||!LAB.cases||LAB.cases.length<2){
+  document.body.innerHTML='<p style="padding:24px">Missing LAB data, physics.js, or infer.js.</p>';
+  return;
+}
+const cases=LAB.cases, X0A=0.18, X0B=0.62, RAD=0.055, DT_S=0.05;
+const $=id=>document.getElementById(id);
+const srcSel=$('srcSel'), recSel=$('recSel'), fSlider=$('fSlider'), fVal=$('fVal');
+const tSlider=$('tSlider'), tVal=$('tVal'), playBtn=$('playBtn'), verdict=$('verdict');
+const cvDemo=$('cvDemo'), cvReplay=$('cvReplay'), cvAdapt=$('cvAdapt'), cvVel=$('cvVel');
+const modal=$('modal'), massBtn=$('massBtn');
+
+let srcIdx=cases.findIndex(c=>c.id===1); if(srcIdx<0) srcIdx=0;
+let recIdx=cases.findIndex(c=>c.id===2); if(recIdx<0||recIdx===srcIdx) recIdx=(srcIdx+1)%cases.length;
+let rng=20250917;
+function nextInt(n){rng=(Math.imul(rng,1664525)+1013904223)>>>0;return rng%n;}
+function clampF(v){return Math.max(1,Math.min(8,Math.round(v*10)/10));}
+
+let srcF=clampF(cases[srcIdx].force||4);
+let sim=null, t=0, playing=true, lastTs=0, rafId=0;
+
+cases.forEach((c,i)=>{
+  const lbl='Scene '+c.id;
+  srcSel.add(new Option(lbl,i));
+  recSel.add(new Option(lbl,i));
+});
+
+function sampleAt(traj,time){
+  if(time<=0) return traj[0];
+  if(time>=2) return traj[40];
+  const u=time/DT_S, i=Math.min(39,Math.floor(u)), a=u-i, r0=traj[i], r1=traj[i+1];
+  return [time,r0[1]+(r1[1]-r0[1])*a,r0[2]+(r1[2]-r0[2])*a,r0[3]+(r1[3]-r0[3])*a,r0[4]+(r1[4]-r0[4])*a];
+}
+function peakVB(traj){let m=0;for(let i=0;i<traj.length;i++) if(traj[i][4]>m) m=traj[i][4];return m;}
+
+function compute(){
+  const sc=cases[srcIdx], rc=cases[recIdx];
+  const srcEst=INF(LAB.model,sc.obs);
+  const recEst=INF(LAB.model,rc.obs);
+
+  // Ground truth ONLY simulates observed motion and demo outcome.
+  const demoTraj=PHY.rollout(sc.truth,srcF);
+  const demoDisp=Math.max(0,demoTraj[40][3]-demoTraj[0][3]);
+
+  // Planning uses ONLY inferred parameters from probe observations.
+  const adaptF=clampF(PHY.choose(recEst,demoDisp));
+  const estMinDisp=Math.max(0,PHY.rollout(recEst,1.0)[40][3]-X0B);
+  const estMaxDisp=Math.max(0,PHY.rollout(recEst,8.0)[40][3]-X0B);
+
+  // Observed recipient runs simulated with truth.
+  const repTraj=PHY.rollout(rc.truth,srcF);
+  const adpTraj=PHY.rollout(rc.truth,adaptF);
+  const repDisp=Math.max(0,repTraj[40][3]-repTraj[0][3]);
+  const adpDisp=Math.max(0,adpTraj[40][3]-adpTraj[0][3]);
+  const repErr=Math.abs(repDisp-demoDisp);
+  const adpErr=Math.abs(adpDisp-demoDisp);
+
+  let maxX=Math.max(1.85,X0B+demoDisp+0.18);
+  [demoTraj,repTraj,adpTraj].forEach(tr=>{
+    for(let i=0;i<tr.length;i++){
+      if(tr[i][1]+0.16>maxX) maxX=tr[i][1]+0.16;
+      if(tr[i][3]+0.16>maxX) maxX=tr[i][3]+0.16;
+    }
+  });
+  const scaleMax=Math.ceil(maxX*5)/5;
+  const vMax=Math.max(0.4,Math.ceil(Math.max(peakVB(demoTraj),peakVB(repTraj),peakVB(adpTraj))*1.18*5)/5);
+
+  sim={sc,rc,srcEst,recEst,srcF,adaptF,demoTraj,repTraj,adpTraj,
+    demoDisp,repDisp,adpDisp,repErr,adpErr,estMinDisp,estMaxDisp,scaleMax,vMax,
+    pkDemo:peakVB(demoTraj),pkRep:peakVB(repTraj),pkAdp:peakVB(adpTraj)};
+
+  srcSel.value=String(srcIdx);
+  recSel.value=String(recIdx);
+  fSlider.value=srcF.toFixed(1);
+  fVal.textContent=srcF.toFixed(1)+' N';
+
+  $('demoTitle').textContent='1. Source Demo (Scene '+sc.id+')';
+  $('repTitle').textContent='2. Force Replay (Scene '+rc.id+')';
+  $('adpTitle').textContent='3. Adapted Transfer (Scene '+rc.id+')';
+  $('demoF').textContent=srcF.toFixed(1)+' N';
+  $('repF').textContent=srcF.toFixed(1)+' N (copied)';
+  $('adpF').textContent=adaptF.toFixed(1)+' N (adapted)';
+
+  updateVerdict();
+  if(!modal.hidden) renderMassTable();
+  render();
+}
+
+function updateVerdict(){
+  const s=sim, parts=[];
+  if(s.demoDisp<0.001){
+    parts.push('<span class="pill warn">Zero target: drag halts A before B at '+s.srcF.toFixed(1)+' N — raise force</span>');
+  }else{
+    if(s.demoDisp>s.estMaxDisp+0.008||(s.adaptF>=8&&s.adpDisp<s.demoDisp-0.015)){
+      parts.push('<span class="pill warn">Unreachable ceiling: target '+s.demoDisp.toFixed(3)+' m exceeds 8.0 N (est. max '+s.estMaxDisp.toFixed(3)+' m)</span>');
+    }else if(s.demoDisp<s.estMinDisp-0.008||(s.adaptF<=1&&s.adpDisp>s.demoDisp+0.015)){
+      parts.push('<span class="pill warn">Unreachable floor: target '+s.demoDisp.toFixed(3)+' m below 1.0 N (est. min '+s.estMinDisp.toFixed(3)+' m)</span>');
+    }else if(s.adpDisp<0.001){
+      parts.push('<span class="pill warn">No contact on adapted run: estimation error undershot B</span>');
+    }
+    const diff=s.repErr-s.adpErr;
+    if(Math.abs(diff)<0.0005){
+      parts.push('<span class="pill neu">Tie: both err '+s.adpErr.toFixed(3)+' m</span>');
+    }else if(diff>0){
+      parts.push('<span class="pill teal">Adapted closer by '+diff.toFixed(3)+' m ('+s.adpErr.toFixed(3)+' vs '+s.repErr.toFixed(3)+' m)</span>');
+    }else{
+      parts.push('<span class="pill org">Replay closer by '+(-diff).toFixed(3)+' m (adapted '+s.adpErr.toFixed(3)+' vs '+s.repErr.toFixed(3)+' m)</span>');
+    }
+  }
+  verdict.innerHTML=parts.join('');
+}
+
+function fitCanvas(cv){
+  const r=cv.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+  const w=Math.max(100,Math.round(r.width)), h=Math.max(50,Math.round(r.height));
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){
+    cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);
+  }
+  const ctx=cv.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx,w,h};
+}
+
+function drawTrack(cv,traj,force,kind){
+  const {ctx,w,h}=fitCanvas(cv), s=sim, st=sampleAt(traj,t);
+  const padL=44, padR=20, uw=w-padL-padR, sc=uw/s.scaleMax;
+  const toX=x=>padL+x*sc, cy=h*0.56, railH=34;
+  ctx.clearRect(0,0,w,h);
+
+  // Scale grid and ruler
+  const step=s.scaleMax<=2.4?0.2:(s.scaleMax<=5?0.5:1.0);
+  ctx.font='10.5px system-ui,sans-serif';
+  ctx.textAlign='center';
+  for(let m=0;m<=s.scaleMax+1e-6;m+=step){
+    const px=toX(m);
+    ctx.strokeStyle='#e8e2d5';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(px,14);ctx.lineTo(px,h-12);ctx.stroke();
+    ctx.fillStyle='#7c8082';
+    ctx.fillText(m.toFixed(1)+'m',px,h-2);
+  }
+
+  // Track surface
+  ctx.fillStyle='#efeae0';ctx.strokeStyle='#d7d0c1';ctx.lineWidth=1;
+  ctx.beginPath();
+  ctx.roundRect(padL-6,cy-railH/2,uw+12,railH,6);
+  ctx.fill();ctx.stroke();
+
+  // Initial positions A0, B0
+  [X0A,X0B].forEach(x0=>{
+    const px=toX(x0);
+    ctx.strokeStyle='rgba(23,25,26,.22)';ctx.setLineDash([2,2]);
+    ctx.beginPath();ctx.moveTo(px,cy-railH/2);ctx.lineTo(px,cy+railH/2);ctx.stroke();
+  });
+  ctx.setLineDash([]);
+
+  // Shared target line from demonstration
+  const xTgt=X0B+s.demoDisp, pxTgt=toX(xTgt);
+  ctx.save();
+  ctx.strokeStyle=kind==='demo'?'#17191a':(kind==='adapt'?'#0b6e6e':'#d66418');
+  ctx.lineWidth=1.4;ctx.setLineDash([4,3]);
+  ctx.beginPath();ctx.moveTo(pxTgt,13);ctx.lineTo(pxTgt,h-14);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='#17191a';ctx.font='600 10.5px system-ui,sans-serif';
+  ctx.textAlign=pxTgt>w-70?'right':'left';
+  const lbl=kind==='demo'?('Target +'+s.demoDisp.toFixed(3)+' m'):'Target';
+  ctx.fillText(lbl,pxTgt+(pxTgt>w-70?-5:5),11);
+  ctx.restore();
+
+  // Trails
+  const xA=st[1], xB=st[3], rPhys=RAD*sc, r=Math.max(8,Math.min(rPhys,24,h*0.30));
+  ctx.lineCap='round';
+  ctx.strokeStyle='rgba(11,110,110,.20)';ctx.lineWidth=Math.max(4,r*0.55);
+  ctx.beginPath();ctx.moveTo(toX(X0A),cy);ctx.lineTo(toX(xA),cy);ctx.stroke();
+  ctx.strokeStyle='rgba(214,100,24,.22)';
+  ctx.beginPath();ctx.moveTo(toX(X0B),cy);ctx.lineTo(toX(xB),cy);ctx.stroke();
+
+  // Ghost target ring on recipient tracks
+  if(kind!=='demo'&&s.demoDisp>0.001){
+    ctx.save();
+    ctx.strokeStyle='rgba(23,25,26,.35)';ctx.lineWidth=1.4;ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.arc(pxTgt,cy,r,0,Math.PI*2);ctx.stroke();
+    ctx.restore();
+  }
+
+  // Error span on recipient tracks once motion settles (or faint preview)
+  if(kind!=='demo'&&t>=1.95){
+    const xEnd=traj[40][3], pxEnd=toX(xEnd), err=Math.abs(xEnd-xTgt);
+    if(Math.abs(pxEnd-pxTgt)>2){
+      ctx.save();
+      ctx.strokeStyle=kind==='adapt'?'#0b6e6e':'#d66418';ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(pxTgt,cy-r-6);ctx.lineTo(pxEnd,cy-r-6);ctx.stroke();
+      ctx.fillStyle=ctx.strokeStyle;ctx.font='700 10.5px system-ui,sans-serif';ctx.textAlign='center';
+      ctx.fillText('err '+err.toFixed(3)+'m',(pxTgt+pxEnd)/2,cy-r-9);
+      ctx.restore();
+    }
+  }
+
+  // Impulse arrow during first 0.12 s
+  if(t<=0.14){
+    const aLen=14+(force/8)*28, xTip=toX(xA)-r-3, xTail=Math.max(4,xTip-aLen);
+    ctx.save();
+    ctx.strokeStyle=kind==='replay'?'#d66418':'#0b6e6e';ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.moveTo(xTail,cy);ctx.lineTo(xTip-5,cy);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(xTip,cy);ctx.lineTo(xTip-7,cy-4.5);ctx.lineTo(xTip-7,cy+4.5);ctx.closePath();ctx.fill();
+    ctx.restore();
+  }
+
+  // Draw Pucks A (teal) and B (orange)
+  drawPuck(ctx,toX(xA),cy,r,'#0b6e6e','#064a4a','A');
+  drawPuck(ctx,toX(xB),cy,r,'#d66418','#8c3d08','B');
+}
+
+function drawPuck(ctx,x,y,r,fill,rim,ch){
+  ctx.save();
+  ctx.fillStyle='rgba(0,0,0,.12)';
+  ctx.beginPath();ctx.arc(x+1,y+2,r,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle=fill;ctx.strokeStyle=rim;ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.22)';
+  ctx.beginPath();ctx.arc(x-r*0.28,y-r*0.28,r*0.32,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#fff';ctx.font='700 '+Math.max(9,Math.round(r*0.92))+'px system-ui,sans-serif';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(ch,x,y+0.5);
+  ctx.restore();
+}
+
+function drawVel(){
+  const {ctx,w,h}=fitCanvas(cvVel), s=sim;
+  const padL=44, padR=20, padT=10, padB=18, uw=w-padL-padR, uh=h-padT-padB;
+  const toX=tm=>padL+(tm/2)*uw, toY=v=>padT+uh-(v/s.vMax)*uh;
+  ctx.clearRect(0,0,w,h);
+
+  ctx.font='10.5px system-ui,sans-serif';
+  [0,0.5,1].forEach(f=>{
+    const v=f*s.vMax, y=toY(v);
+    ctx.strokeStyle='#e8e2d5';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(w-padR,y);ctx.stroke();
+    ctx.fillStyle='#7c8082';ctx.textAlign='right';ctx.textBaseline='middle';
+    ctx.fillText(v.toFixed(1),padL-6,y);
+  });
+  ctx.fillStyle='#7c8082';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  [0,0.5,1,1.5,2].forEach(tm=>ctx.fillText(tm.toFixed(1)+'s',toX(tm),h-3));
+
+  const curves=[
+    {tr:s.demoTraj,col:'#252a2d',lw:1.8,dash:[]},
+    {tr:s.repTraj,col:'#d66418',lw:2.0,dash:[5,4]},
+    {tr:s.adpTraj,col:'#0b6e6e',lw:2.4,dash:[]}
+  ];
+  curves.forEach(c=>{
+    ctx.save();ctx.strokeStyle=c.col;ctx.lineWidth=c.lw;ctx.setLineDash(c.dash);
+    ctx.beginPath();
+    for(let i=0;i<c.tr.length;i++){
+      const px=toX(c.tr[i][0]), py=toY(c.tr[i][4]);
+      if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+    }
+    ctx.stroke();ctx.restore();
+  });
+
+  const px=toX(t);
+  ctx.strokeStyle='rgba(23,25,26,.35)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(px,padT);ctx.lineTo(px,padT+uh);ctx.stroke();
+  curves.forEach(c=>{
+    const v=sampleAt(c.tr,t)[4];
+    ctx.fillStyle=c.col;ctx.beginPath();ctx.arc(px,toY(v),3.5,0,Math.PI*2);ctx.fill();
+  });
+}
+
+function render(){
+  if(!sim) return;
+  const s=sim;
+  tSlider.value=t.toFixed(2);
+  tVal.textContent=t.toFixed(2)+' s';
+  playBtn.textContent=playing?'Pause':'Play';
+
+  const dSt=sampleAt(s.demoTraj,t), rSt=sampleAt(s.repTraj,t), aSt=sampleAt(s.adpTraj,t);
+  $('demoStats').innerHTML=
+    '<span>Target &Delta;x<sub>B</sub>: <b>'+s.demoDisp.toFixed(3)+' m</b></span>'+
+    '<span>Now: <b>'+Math.max(0,dSt[3]-X0B).toFixed(3)+' m</b></span>'+
+    '<span>v<sub>B</sub>(t): <b>'+dSt[4].toFixed(2)+' m/s</b></span>'+
+    '<span>Peak v<sub>B</sub>: <b>'+s.pkDemo.toFixed(2)+' m/s</b></span>';
+  $('repStats').innerHTML=
+    '<span>Final &Delta;x<sub>B</sub>: <b>'+s.repDisp.toFixed(3)+' m</b></span>'+
+    '<span>Abs err: <b>'+s.repErr.toFixed(3)+' m</b></span>'+
+    '<span>v<sub>B</sub>(t): <b>'+rSt[4].toFixed(2)+' m/s</b></span>'+
+    '<span>Peak v<sub>B</sub>: <b>'+s.pkRep.toFixed(2)+' m/s</b></span>';
+  $('adpStats').innerHTML=
+    '<span>Final &Delta;x<sub>B</sub>: <b>'+s.adpDisp.toFixed(3)+' m</b></span>'+
+    '<span>Abs err: <b>'+s.adpErr.toFixed(3)+' m</b></span>'+
+    '<span>v<sub>B</sub>(t): <b>'+aSt[4].toFixed(2)+' m/s</b></span>'+
+    '<span>Peak v<sub>B</sub>: <b>'+s.pkAdp.toFixed(2)+' m/s</b></span>';
+
+  $('velLeg').innerHTML=
+    '<span><span><i class="sw" style="background:#252a2d"></i>Demo</span><b>'+dSt[4].toFixed(2)+' / pk '+s.pkDemo.toFixed(2)+'</b></span>'+
+    '<span><span><i class="sw" style="background:#d66418"></i>Replay</span><b>'+rSt[4].toFixed(2)+' / pk '+s.pkRep.toFixed(2)+'</b></span>'+
+    '<span><span><i class="sw" style="background:#0b6e6e"></i>Adapted</span><b>'+aSt[4].toFixed(2)+' / pk '+s.pkAdp.toFixed(2)+'</b></span>';
+
+  drawTrack(cvDemo,s.demoTraj,s.srcF,'demo');
+  drawTrack(cvReplay,s.repTraj,s.srcF,'replay');
+  drawTrack(cvAdapt,s.adpTraj,s.adaptF,'adapt');
+  drawVel();
+}
+
+function renderMassTable(){
+  const s=sim;
+  const rows=[
+    ['Source #'+s.sc.id+' — Puck A',s.sc.truth[0],s.srcEst[0]],
+    ['Source #'+s.sc.id+' — Puck B',s.sc.truth[1],s.srcEst[1]],
+    ['Recipient #'+s.rc.id+' — Puck A',s.rc.truth[0],s.recEst[0]],
+    ['Recipient #'+s.rc.id+' — Puck B',s.rc.truth[1],s.recEst[1]]
+  ];
+  let html='<table><thead><tr><th>Object</th><th>Obs. Mass (kg)</th><th>Est. Mass (kg)</th><th>|&Delta;m|</th><th>b (obs/est)</th><th>k (obs/est)</th></tr></thead><tbody>';
+  rows.forEach(([name,tr,es])=>{
+    html+='<tr><td>'+name+'</td><td><b>'+tr[0].toFixed(3)+'</b></td><td><b>'+es[0].toFixed(3)+'</b></td>'+
+      '<td>'+Math.abs(es[0]-tr[0]).toFixed(3)+'</td>'+
+      '<td>'+tr[1].toFixed(2)+' / '+es[1].toFixed(2)+'</td>'+
+      '<td>'+Math.round(tr[2])+' / '+Math.round(es[2])+'</td></tr>';
+  });
+  html+='</tbody></table>';
+  $('massBody').innerHTML=html;
+}
+
+function step(ts){
+  if(!playing){rafId=0;return;}
+  if(!lastTs) lastTs=ts;
+  const dt=Math.min(0.05,(ts-lastTs)/1000);
+  lastTs=ts;
+  t=Math.min(2,t+dt);
+  render();
+  if(t>=2){playing=false;playBtn.textContent='Play';rafId=0;return;}
+  rafId=requestAnimationFrame(step);
+}
+function restart(){
+  t=0;playing=true;lastTs=0;
+  render();
+  if(!rafId) rafId=requestAnimationFrame(step);
+}
+
+srcSel.addEventListener('change',()=>{
+  const nv=Number(srcSel.value);
+  if(nv===recIdx) recIdx=srcIdx;
+  srcIdx=nv;
+  srcF=clampF(cases[srcIdx].force||4);
+  compute();restart();
+});
+recSel.addEventListener('change',()=>{
+  const nv=Number(recSel.value);
+  if(nv===srcIdx){srcIdx=recIdx;srcF=clampF(cases[srcIdx].force||4);}
+  recIdx=nv;
+  compute();restart();
+});
+$('pairBtn').addEventListener('click',()=>{
+  let a=srcIdx,b=recIdx;
+  for(let k=0;k<8;k++){
+    a=nextInt(cases.length);
+    b=nextInt(cases.length);
+    if(a!==b&&(a!==srcIdx||b!==recIdx)) break;
+  }
+  if(a===b) b=(a+1)%cases.length;
+  srcIdx=a;recIdx=b;
+  srcF=clampF(cases[srcIdx].force||4);
+  compute();restart();
+});
+fSlider.addEventListener('input',()=>{
+  srcF=clampF(parseFloat(fSlider.value));
+  playing=false;t=2;
+  compute();
+});
+fSlider.addEventListener('change',()=>{
+  srcF=clampF(parseFloat(fSlider.value));
+  compute();restart();
+});
+$('rerunBtn').addEventListener('click',restart);
+playBtn.addEventListener('click',()=>{
+  if(playing){playing=false;playBtn.textContent='Play';}
+  else{if(t>=2) t=0;playing=true;lastTs=0;render();if(!rafId) rafId=requestAnimationFrame(step);}
+});
+tSlider.addEventListener('input',()=>{
+  playing=false;t=parseFloat(tSlider.value);render();
+});
+function setModal(open){
+  modal.hidden=!open;
+  massBtn.setAttribute('aria-expanded',String(open));
+  if(open) renderMassTable();
+}
+massBtn.addEventListener('click',()=>setModal(modal.hidden));
+$('closeBtn').addEventListener('click',()=>setModal(false));
+modal.addEventListener('click',e=>{if(e.target===modal) setModal(false);});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden) setModal(false);});
+window.addEventListener('resize',render);
+
+compute();
+restart();
+})();
+</script>
+</body>
+</html>

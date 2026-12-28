@@ -1,0 +1,22 @@
+{
+ "status": "proposed, unbuilt",
+ "units": {"length": "mm", "angle": "deg", "sim_length": "m"},
+ "world": {"origin": "centre of the board, on its top surface", "x": "along the 900 mm side, from station S1 to S2", "y": "away from the operator, towards the camera frame", "z": "up", "handed": "right"},
+ "grid": {"pitch": 50, "nodes_x": [-400, 400], "nodes_y": [-250, 250], "thread": "M6 T-nut from below", "hole_diameter": 8.0},
+ "module_pattern": {"screws": [[50, 50], [50, -50], [-50, 50], [-50, -50]], "dowels_6mm": [[50, 25], [-50, 25]], "note": "in the module's own frame; the two dowels allow one orientation only"},
+ "arm_frame": {"origin": "board surface at the yaw axis", "x": "straight ahead at q1 = 0", "z": "up", "joints": ["shoulder_pan", "shoulder_lift", "elbow_flex", "wrist_flex", "wrist_roll", "gripper"], "bus_ids": [1, 2, 3, 4, 5, 6]},
+ "stations": {
+  "S1": {"arm_id": "arm_a", "xy": [-250, 0], "yaw": 0, "status": "first arm"},
+  "S2": {"arm_id": "arm_b", "xy": [250, 0], "yaw": 180, "status": "optional second arm, identical hardware, own USB bus and supply"},
+  "S2_near": {"xy": [200, 0], "yaw": 180, "use": "more shared table area, no level hand-off"},
+  "S2_far": {"xy": [300, 0], "yaw": 180, "use": "level hand-off in the air, no shared table area"}
+ },
+ "modules": {
+  "nest": {"xy": [-100, -150], "yaw": 0}, "bin": {"xy": [-100, 150], "yaw": 0}, "handoff": {"xy": [0, 0], "yaw": 0},
+  "insertion": {"xy": [100, -150], "yaw": 0, "status": "with arm_b"}, "bin_b": {"xy": [100, 150], "yaw": 0, "status": "with arm_b"}
+ },
+ "handoff_point": {"xyz": [0, 120, 183], "note": "vertical round baton, 30 mm x 100 mm; arm_a holds the lower end, arm_b the upper end"},
+ "tags": {"family": "tag36h11", "size": 60.0, "z": 5.0, "frame": "tag centre, x right and y up as printed, both along world x and y",
+  "board": {"0": [-300, -250], "1": [0, -250], "2": [300, -250], "3": [300, 250], "4": [0, 250], "5": [-300, 250]}, "tool_tag": {"id": 10, "size": 40.0}},
+ "cameras": {"overhead": {"xyz": [0, 0, 620], "look_at": [0, 0, 0]}, "side": {"xyz": [380, 215, 420], "look_at": [-80, -30, 0], "note": "on the right upright for one arm; with two arms, move it to the crossbar centre or accept arm_b in view"}, "wrist_a": {"parent": "arm_a gripper"}, "wrist_b": {"parent": "arm_b gripper"}}
+}

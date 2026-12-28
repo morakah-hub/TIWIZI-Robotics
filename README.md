@@ -14,6 +14,8 @@ the box and can be planned with. Every result below comes
 from a reproducible script in this repository, and failures and limitations are reported next to
 successes.
 
+[Physics Lab](physics-lab/) includes offline 3D prediction demos, video tracking and Panda forecasts. The [proposed tabletop workstation](hardware/v1/) includes CAD, a parts list and assembly drawings. Both the [early arm design](hardware/v0/) and the workstation are unbuilt.
+
 ## What each version added
 
 Numbers are measured in simulation (MuJoCo 3.16, 2 ms physics step). Full tables, methods and caveats are

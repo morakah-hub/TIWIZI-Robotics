@@ -1,0 +1,43 @@
+section,item,qty,unit_usd,line_usd,price_basis,url,note
+one arm,"Servo STS3215-C047, 12 V, 10 kgf.cm rated (six joints incl. gripper)",6,22.00,132.00,sourced,https://www.seeedstudio.com/STS3215-30KG-Serial-Servo-p-6340.html,Price from the search listing; the page did not load
+one arm,Waveshare Bus Servo Adapter (A),1,4.99,4.99,sourced,https://www.waveshare.com/product/modules/bus-servo-adapter-a.htm,Signal only; servo 12 V is fed separately
+one arm,"5264 3-pin cables, 3x 300 mm + 3x 900 mm",1,2.99,2.99,sourced,https://www.waveshare.com/sr-cable-5264-3pin.htm?sku=34322,
+one arm,"Mean Well GST120A12-R7B, 12 V 8.5 A",1,44.70,44.70,sourced,https://www.jameco.com/z/GST120A12-R7B-MEAN-WELL-12-Volt-8500mA-102-Watt-3-Wire-Regulated-Switching-Desktop-Power-Adapter-DIN4-Plug-Level-VI_2223582.html,One supply per arm
+one arm,Mains cord C13; DIN-4 socket; 7.5 A fuse and holder; wire,1,18.00,18.00,allowance,,
+one arm,Relay 12 V 30 A (PC782-1C-12S-R-X) with socket and coil diode,1,7.50,7.50,part sourced,https://www.digikey.com/en/products/detail/picker-components/PC782-1C-12S-R-X/12352866,Relay $2.48; socket and diode allowance $5.02
+one arm,"Yaw bearing 61810-ZZ, 50 x 65 x 7 mm",1,14.99,14.99,sourced,https://www.zoro.com/tritan-radial-ball-bearing-ps-50mm-61810zz-61810-zz-prx/i/G2727719/,
+one arm,"Extension spring 1NAN1, 3 in x 3/8 in, 3.77 lb/in (pack of 3)",1,7.89,7.89,sourced,https://www.zoro.com/zoro-select-ext-spring-utility-3-oal-38-od-pk3-1nan1/i/G0630323/,"One used, two spares"
+one arm,"PETG, 1 kg (arm prints about 0.7 kg solid)",1,20.99,20.99,sourced,https://www.matterhackers.com/store/c/3d-printer-filament/175mm-petg,
+one arm,"M3 x 4 mm heat-set inserts, 50 pack",1,5.95,5.95,sourced,https://www.adafruit.com/products/4255,
+one arm,"Screws: M3x6, M3x8, M3x10, M2x6 self-tapping, M4x30 and M4x50 spring pins with nuts, 3 mm and 6 mm dowels, cable clips, grip pads",1,20.00,20.00,allowance,,M3x6 horn screws and M2 screws may come with the servos
+one arm,"Wrist camera, 32 x 32 mm USB UVC, 1080p",1,37.60,37.60,sourced,https://www.neweggbusiness.com/p/9B-1EF-023U-000J7,Cheaper modules exist; check the four-hole spacing (28 mm assumed)
+one arm,SUBTOTAL,,,317.60,,,
+
+shared workstation,"Birch plywood 3/4 in, 2 x 4 ft (cut to 900 x 600 mm)",1,38.27,38.27,sourced,https://homedepot.com/p/Falken-Design-3-4-in-x-2-ft-x-4-ft-Birch-Plywood-Project-Panel-FALKENDESIGN-PW-Birch-D4-3-4-2448/319137367,Nominal 3/4 in is 18 to 19 mm
+shared workstation,"M6 four-prong T-nuts, 100 pack",1,31.05,31.05,sourced,https://www.aftfasteners.com/m6-4-prong-zinc-tee-nut-100-pkg/,Fill the nodes you use; 187 nodes in all
+shared workstation,"20 x 20 mm slot extrusion, 1000 mm",3,14.00,42.00,allowance,https://us.openbuilds.com/v-slot-20x20-linear-rail,Page shows $3.29 as the starting price; the 1000 mm price was not visible
+shared workstation,"Corner brackets, M5 screws and T-nuts",1,18.00,18.00,allowance,,
+shared workstation,"Overhead and side cameras, USB UVC, 1080p",2,37.60,75.20,sourced,https://www.neweggbusiness.com/p/9B-1EF-023U-000J7,
+shared workstation,Powered USB 3 hub,1,25.00,25.00,allowance,,Four or more cameras can exceed one USB 2 bus
+shared workstation,"Emergency stop, latching, 1 NC (Dayton 30G257)",1,17.79,17.79,sourced,https://www.zoro.com/dayton-emergency-stop-push-button-22-mm-1nc-red-30g257/i/G4982871/,One button drops the relays of both arms
+shared workstation,"PETG for modules, markers and camera mounts, 2 kg",2,20.99,41.98,sourced,https://www.matterhackers.com/store/c/3d-printer-filament/175mm-petg,
+shared workstation,"M6 x 20 (40) and M6 x 25 (8) screws, 6 mm dowels, 6 rubber feet, tag paper and film",1,20.00,20.00,allowance,,
+shared workstation,SUBTOTAL,,,309.29,,,
+
+scenario,Workstation + one v1 arm,,,626.89,,,with 20% contingency: $752.27
+scenario,Workstation + two v1 arms,,,944.49,,,with 20% contingency: $1133.39
+scenario,"Workstation + one v1 arm + an SO-101 leader arm (155, derived: 339.99 full kit less 184.99 follower kit)",,,781.89,,,with 20% contingency: $938.27
+scenario,Workstation + one SO-101 leader and follower kit,,,568.29,,,with 20% contingency: $681.95
+scenario,Workstation + two SO-101 leader and follower kits,,,827.29,,,with 20% contingency: $992.75
+
+buy instead,"SO-101 kit, leader + follower + camera, unassembled (WowRobo)",1,259.00,259.00,sourced,https://openrobotkits.com/,Price list dated 24 Dec 2026
+buy instead,"SO-101 Pro kit, leader + follower, assembled (Seeed)",1,269.10,269.10,sourced,https://openrobotkits.com/,Alternative to the line above
+buy instead,SO-101 follower arm kit only (Forge Motion Labs),1,184.99,184.99,sourced,https://forgemotionlabs.com/products/so-101-follower-arm-kit,Backordered 2 to 3 weeks
+
+option,"Feetech STS3250 for the shoulder, raises the 100 g reach from 270 to 300 mm",1,99.00,99.00,sourced,https://openelab.com/products/feetech-sts3250-c001-ttl-servo,"Out of stock, pre-order. Mounting holes not verified against the STS3215"
+excluded,"Shipping, sales tax, duty"
+excluded,PC with GPU for training
+excluded,"3D printer, CNC router time, soldering iron, hand tools"
+excluded,"Dial indicators, stand, scale, weights for the bench tests"
+excluded,"Leader arm for teleoperation, unless an SO-101 kit is bought"
+excluded,Labour

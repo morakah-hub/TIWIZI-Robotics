@@ -1,0 +1,13 @@
+pose,joint,servo,static_Nm,inertial_Nm,mass_unc_worst_Nm,mass_unc_rss_Nm,design_Nm,rated_Nm,static_pct_rated,design_pct_rated
+"pick at 300 mm, tool down",q2,STS3250,1.164,0.168,0.213,0.077,1.545,1.569,74.17,98.457
+"pick at 300 mm, tool down",q3,STS3215,0.467,0.065,0.077,0.034,0.608,0.981,47.604,62.044
+"pick at 300 mm, tool down",q4,STS3215,0.0,0.011,0.0,0.0,0.011,0.981,0.0,1.105
+lifted 100 mm at 300 mm,q2,STS3250,1.142,0.165,0.207,0.076,1.515,1.569,72.798,96.539
+lifted 100 mm at 300 mm,q3,STS3215,0.509,0.049,0.084,0.037,0.641,0.981,51.86,65.404
+lifted 100 mm at 300 mm,q4,STS3215,0.0,0.011,0.0,0.0,0.011,0.981,0.0,1.105
+"place at 180 mm, tool down",q2,STS3250,0.693,0.077,0.126,0.046,0.897,1.569,44.182,57.18
+"place at 180 mm, tool down",q3,STS3215,0.29,0.079,0.048,0.021,0.417,0.981,29.555,42.473
+"place at 180 mm, tool down",q4,STS3215,0.0,0.011,0.0,0.0,0.011,0.981,0.0,1.105
+"full extension, all straight (460 mm)",q2,STS3250,1.482,0.266,0.263,0.098,2.011,1.569,94.454,128.156
+"full extension, all straight (460 mm)",q3,STS3215,0.71,0.085,0.112,0.052,0.906,0.981,72.35,92.411
+"full extension, all straight (460 mm)",q4,STS3215,0.2,0.011,0.028,0.018,0.239,0.981,20.382,24.338

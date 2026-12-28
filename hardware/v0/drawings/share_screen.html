@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>TIWIZI Hardware v0: proposed, unbuilt</title>
+<style>
+*{box-sizing:border-box;margin:0}body{width:1920px;height:1080px;background:#fff;color:#1d2733;font:22px/1.4 "DejaVu Sans","Segoe UI",Arial,sans-serif;padding:44px 56px;display:grid;grid-template-rows:auto 1fr auto;gap:26px}
+header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #1d2733;padding-bottom:18px}
+h1{font-size:40px;line-height:1.15}h1 small{display:block;font-size:23px;font-weight:400;color:#4d5966;margin-top:8px}
+.tag{border:3px solid #b04510;color:#9a3c0c;font-weight:700;font-size:26px;padding:10px 20px;white-space:nowrap}
+main{display:grid;grid-template-columns:930px 1fr;gap:50px;min-height:0}
+.pics{display:grid;grid-template-rows:auto 1fr;gap:10px;min-height:0}.pics .sv{width:100%;height:auto;display:block}
+h2{font-size:24px;margin-bottom:10px}table{border-collapse:collapse;width:100%;font-size:20px}td,th{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid #cfd6dd;vertical-align:top}th{color:#4d5966;font-weight:400}
+td b{white-space:nowrap}.r{display:grid;gap:26px;align-content:start}.risk p+p{margin-top:8px}.risk{font-size:21px}
+footer{display:grid;grid-template-columns:1fr 1fr 1fr;gap:44px;border-top:1px solid #9aa5b0;padding-top:18px;font-size:19.5px}footer h2{font-size:21px;margin-bottom:5px}
+.cap{font-size:18px;color:#4d5966}
+</style>
+<header><h1>TIWIZI Hardware v0: 4-axis tabletop pick-and-place arm<small>Concept for repeated handling of small parts. Links 165 + 165 mm, bolt-on tool interface.</small></h1><div class="tag">Proposed hardware • unbuilt</div></header>
+<main><div class="pics"><img class="sv" src="side_view_plain.svg"><p class="cap">Side view to scale, mm. Dashed: 100 mm lift, and place at 180 mm. Shaded: where the grasp centre can reach with the tool vertical.</p></div>
+<div class="r"><div><h2>Goals against the first estimate</h2><table>
+<tr><th>Goal</th><th>Estimate, not measured</th></tr>
+<tr><td>300 mm reach</td><td><b>113 to 329 mm</b>, tool vertical</td></tr>
+<tr><td>100 g object</td><td><b>98%</b> of the shoulder servo's rated torque at 300 mm, with motion and mass error</td></tr>
+<tr><td>5 mm repeatability</td><td><b>4.6 mm</b> if gravity seats the gears, <b>6.2 mm</b> if not</td></tr>
+<tr><td>US$500 in parts</td><td><b>$455</b> with 20% contingency, before shipping and tax</td></tr></table></div>
+<div class="risk"><h2>Biggest risk: shoulder torque</h2><p>Holding the pick needs 1.16 N·m, or 1.54 N·m with allowances. The shoulder servo is rated at 1.57 N·m, and no published duty cycle was found for that figure.</p><p>Fully straight at 460 mm it needs 2.01 N·m, so that pose is ruled out with a 100 g object.</p></div>
+<div class="risk"><h2>Why 4 axes</h2><p>A fifth axis takes the shoulder to 117% of rating. The cost of staying at 4: the arm cannot turn a part independently of its base.</p></div></div></main>
+<footer><div><h2>Checked on the CAD model</h2>Joint limits, part overlap in 6 poses, 11 mm table clearance, tipping. The base must be clamped down.</div><div><h2>Not possible with these servos</h2>Torque control. They accept position, speed or PWM commands, so the simulation's torque controllers do not transfer directly.</div><div><h2>First bench test</h2>One servo, a 300 mm bar and a dial indicator: measure backlash, droop under load and heating before building the arm.</div></footer>

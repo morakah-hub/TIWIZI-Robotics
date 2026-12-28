@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TIWIZI / Dynamics Lab · MuJoCo 3D</title>
+<style>
+:root{
+  --bg:#10171e;
+  --surface:#16202a;
+  --board:#253541;
+  --board-hi:#2e4251;
+  --border:#2b3d4b;
+  --border-hi:#3e5668;
+  --text:#edf3f7;
+  --muted:#9bb0c1;
+  --dim:#6f8699;
+  --teal:#47e0c1;
+  --teal-bg:rgba(71,224,193,.13);
+  --orange:#ffac54;
+  --orange-bg:rgba(255,172,84,.14);
+  --red:#ff6e6e;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:13px;line-height:1.4;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--board);border:1px solid var(--border);border-radius:4px;padding:4px 9px;transition:background .12s,border-color .12s,color .12s}
+button:hover{background:var(--board-hi);border-color:var(--border-hi)}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--teal);outline-offset:1px}
+button[aria-pressed="true"],button.active{background:var(--teal-bg);border-color:var(--teal);color:var(--teal)}
+button.mode-prior[aria-pressed="true"]{background:var(--orange-bg);border-color:var(--orange);color:var(--orange)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.teal{color:var(--teal)}
+.orange{color:var(--orange)}
+.muted{color:var(--muted)}
+.dim{color:var(--dim)}
+
+/* Header */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 14px;height:44px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand-mark{display:inline-flex;align-items:center;gap:6px;font-weight:700;letter-spacing:.04em;font-size:13.5px;white-space:nowrap}
+.brand-dot{width:8px;height:8px;border-radius:2px;background:var(--teal);display:inline-block}
+.brand-sub{color:var(--muted);font-weight:500;font-size:12.5px}
+.scope-pill{font-size:11px;color:var(--muted);background:var(--bg);border:1px solid var(--border);border-radius:3px;padding:2px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.kpi-chip{font-size:11.5px;color:var(--muted);background:var(--bg);border:1px solid var(--border);border-radius:3px;padding:3px 8px;white-space:nowrap}
+.kpi-chip strong{color:var(--teal);font-family:var(--mono)}
+.review-link{display:inline-flex;align-items:center;gap:5px;text-decoration:none;color:var(--bg);background:var(--teal);border:1px solid var(--teal);border-radius:4px;padding:4px 10px;font-weight:600;font-size:12px;white-space:nowrap}
+.review-link:hover{background:#5ef0d1;border-color:#5ef0d1}
+
+/* Main workspace - tuned for 1366x768 */
+.app-wrap{max-width:1600px;margin:0 auto;padding:8px 12px 24px}
+.core-grid{display:grid;grid-template-columns:minmax(0,1fr) 368px;gap:10px;align-items:start}
+
+/* Left stage */
+.stage-col{display:flex;flex-direction:column;gap:7px;min-width:0}
+.scene-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:5px 7px}
+.fam-tabs{display:flex;flex-wrap:wrap;gap:3px}
+.fam-tabs button{padding:3px 7px;font-size:11.5px;background:transparent;border-color:transparent;color:var(--muted)}
+.fam-tabs button:hover{background:var(--board);color:var(--text)}
+.fam-tabs button[aria-pressed="true"]{background:var(--board);border-color:var(--teal);color:var(--teal);font-weight:600}
+.scene-nav{display:flex;align-items:center;gap:4px;min-width:0;flex:1;justify-content:flex-end}
+.scene-nav select{background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:3px 6px;font-size:12px;max-width:255px;min-width:140px;flex:0 1 235px;text-overflow:ellipsis}
+.scene-nav button{padding:3px 7px;font-size:12px;line-height:1.2}
+.scene-count{font-size:11px;color:var(--muted);min-width:44px;text-align:right}
+
+/* Viewport frame */
+.viewport-card{background:var(--surface);border:1px solid var(--border);border-radius:5px;overflow:hidden}
+.pane-titles{display:grid;grid-template-columns:1fr 1fr;background:var(--board);border-bottom:1px solid var(--border)}
+.pane-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 10px;font-size:12px;min-width:0}
+.pane-head:first-child{border-right:1px solid var(--border-hi)}
+.pane-label{font-weight:600;letter-spacing:.02em;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.badge{font-size:10.5px;padding:1px 6px;border-radius:3px;font-weight:600;border:1px solid var(--border-hi);background:var(--bg);color:var(--text);white-space:nowrap}
+.badge-pred{border-color:var(--teal);color:var(--teal);background:var(--teal-bg)}
+.badge-prior{border-color:var(--orange);color:var(--orange);background:var(--orange-bg)}
+.legend-inline{display:flex;align-items:center;gap:9px;font-size:11px;color:var(--muted);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:3px;vertical-align:middle}
+.dot-a{background:var(--teal)}
+.dot-b{background:var(--orange)}
+
+/* Arena host: strictly relative, 100% width, fixed height, zero padding */
+.arena-host{position:relative;width:100%;height:395px;padding:0;margin:0;background:#0b1117;overflow:hidden}
+.arena-fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;color:var(--muted);font-size:13px}
+
+/* Transport bar */
+.transport{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 9px;background:var(--surface);border-top:1px solid var(--border)}
+.transport-grp{display:flex;align-items:center;gap:4px}
+.play-btn{min-width:64px;font-weight:600;background:var(--board-hi);border-color:var(--border-hi)}
+.scrub-wrap{display:flex;align-items:center;gap:7px;flex:1;min-width:160px}
+.scrub-wrap input[type="range"]{flex:1;accent-color:var(--teal);height:4px;cursor:pointer}
+.time-txt{font-size:11.5px;min-width:74px;text-align:right;color:var(--text)}
+.speed-grp{display:flex;gap:2px}
+.speed-grp button,.cam-grp button{padding:2px 6px;font-size:11px}
+.cam-grp{display:flex;align-items:center;gap:3px;border-left:1px solid var(--border);padding-left:7px}
+.cam-label{font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;margin-right:2px}
+
+/* Telemetry strip */
+.telemetry-row{display:grid;grid-template-columns:1.18fr 1fr;gap:7px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:8px 10px}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.card-title{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.err-stats{display:flex;gap:10px;font-size:11.5px;flex-wrap:wrap}
+.err-stats span b{font-family:var(--mono);font-weight:600}
+.err-svg{width:100%;height:68px;display:block;background:var(--bg);border:1px solid var(--border);border-radius:3px}
+.kin-table{width:100%;border-collapse:collapse;font-size:11.5px}
+.kin-table th{font-size:10.5px;font-weight:600;color:var(--dim);text-align:right;padding:1px 4px 4px;border-bottom:1px solid var(--border)}
+.kin-table th:first-child{text-align:left}
+.kin-table td{padding:4px 4px;text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;border-bottom:1px solid rgba(43,61,75,.45)}
+.kin-table tr:last-child td{border-bottom:none}
+.kin-table td:first-child{text-align:left;font-family:var(--sans);font-weight:600}
+
+/* Right experiment panel */
+.panel-col{display:flex;flex-direction:column;gap:7px;min-width:0}
+.seg-toggle{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.seg-toggle button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 8px;text-align:left}
+.seg-main{font-size:12px;font-weight:700}
+.seg-sub{font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+button[aria-pressed="true"] .seg-sub{color:inherit;opacity:.88}
+
+.force-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.force-val{font-size:15px;font-weight:700;color:var(--text)}
+.force-slider{width:100%;accent-color:var(--teal);margin:2px 0 5px;cursor:pointer}
+.force-ticks{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin-bottom:6px}
+.force-ticks button{padding:3px 2px;font-size:11px;font-family:var(--mono);text-align:center}
+.vec-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:5px 7px;font-size:11px}
+.vec-meta{display:flex;flex-direction:column;gap:1px;min-width:0}
+.vec-svg{width:34px;height:34px;flex-shrink:0}
+
+/* Goal planner */
+.goal-row{display:flex;align-items:center;gap:7px;margin-bottom:5px}
+.goal-row input[type="range"]{flex:1;accent-color:var(--orange);cursor:pointer}
+.goal-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:5px 6px;font-size:11px}
+.goal-cell{display:flex;flex-direction:column}
+.goal-cell span{font-size:10px;color:var(--dim)}
+.goal-cell strong{font-family:var(--mono);font-size:11.5px}
+.goal-note{font-size:10.5px;color:var(--dim);margin-top:4px}
+
+/* Object inspector */
+.obj-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.obj-box{background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:6px 7px;min-width:0}
+.obj-top{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:4px}
+.obj-name{font-weight:700;font-size:12px;display:flex;align-items:center;gap:4px}
+.obj-shape{font-size:10.5px;color:var(--muted);text-transform:capitalize}
+.obj-dims{font-size:10px;color:var(--dim);font-family:var(--mono);margin-bottom:4px}
+.param-row{display:flex;justify-content:space-between;font-size:11px;padding:1px 0}
+.param-row span{color:var(--muted)}
+.truth-block{margin-top:3px;padding-top:3px;border-top:1px dashed var(--border-hi)}
+.truth-block[hidden]{display:none}
+.spark-wrap{margin-top:5px}
+.spark-label{display:flex;justify-content:space-between;font-size:9.5px;color:var(--dim);margin-bottom:2px}
+.spark-svg{width:100%;height:56px;display:block;background:#0c1218;border:1px solid var(--border);border-radius:3px}
+
+/* Below-the-fold quantitative & methodology */
+.lower-section{margin-top:12px;display:flex;flex-direction:column;gap:10px}
+details.quant-card{background:var(--surface);border:1px solid var(--border);border-radius:5px;overflow:hidden}
+details.quant-card summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:var(--board);font-weight:700;font-size:12.5px;letter-spacing:.02em}
+details.quant-card summary::-webkit-details-marker{display:none}
+.quant-body{padding:10px 12px}
+.kpi-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:10px}
+.kpi-box{background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:7px 9px}
+.kpi-box .k-lbl{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.kpi-box .k-val{font-size:16px;font-weight:700;font-family:var(--mono);margin-top:2px}
+.kpi-box .k-sub{font-size:10.5px;color:var(--dim)}
+
+.fam-table-wrap{overflow-x:auto}
+.fam-table{width:100%;border-collapse:collapse;font-size:12px}
+.fam-table th{text-align:left;font-size:11px;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--border-hi);background:var(--bg);white-space:nowrap}
+.fam-table th.num,.fam-table td.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.fam-table td{padding:6px 8px;border-bottom:1px solid var(--border)}
+.fam-table tbody tr{cursor:pointer}
+.fam-table tbody tr:hover{background:rgba(71,224,193,.06)}
+.fam-table tr.total-row{background:var(--board);font-weight:700;cursor:default}
+.fam-table tr.total-row td{border-top:1px solid var(--border-hi);border-bottom:none}
+.bar-cell{width:170px}
+.bar-track{position:relative;height:12px;background:var(--bg);border:1px solid var(--border);border-radius:2px;overflow:hidden}
+.bar-prior{position:absolute;left:0;top:0;bottom:0;background:rgba(255,172,84,.35)}
+.bar-pred{position:absolute;left:0;top:2px;bottom:2px;background:var(--teal)}
+
+.info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.info-card{background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:10px 12px}
+.info-card h3{margin:0 0 5px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--teal)}
+.info-card p{margin:0;font-size:12px;color:var(--muted);line-height:1.48}
+.info-card strong{color:var(--text)}
+
+@media (max-height:745px) and (min-width:1121px){
+  .arena-host{height:355px}
+}
+@media (max-width:1120px){
+  .core-grid{grid-template-columns:1fr}
+  .obj-grid{grid-template-columns:1fr 1fr}
+  .kpi-grid{grid-template-columns:repeat(3,1fr)}
+  .info-grid{grid-template-columns:1fr}
+}
+@media (max-width:740px){
+  .topbar{height:auto;padding:8px 10px;flex-wrap:wrap}
+  .scope-pill,.kpi-chip{display:none}
+  .arena-host{height:270px}
+  .telemetry-row{grid-template-columns:1fr}
+  .obj-grid{grid-template-columns:1fr}
+  .kpi-grid{grid-template-columns:repeat(2,1fr)}
+  .pane-head{padding:4px 6px;font-size:11px}
+  .legend-inline{display:none}
+  .cam-grp{border-left:none;padding-left:0}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark"><span class="brand-dot" aria-hidden="true"></span>TIWIZI / Dynamics Lab <span class="brand-sub">· MuJoCo 3D</span></span>
+    <a class="review-link" href="visor.html">Lookahead 3D</a>
+    <a class="review-link" href="vision.html">Camera</a>
+    <a class="review-link" href="robot.html">Panda</a>
+  </div>
+  <div class="top-actions">
+    <span class="kpi-chip" id="topKpi" aria-label="Library summary metric">Loading metrics…</span>
+    <a class="review-link" href="../1d/08-demo/index.html">1D Lab</a>
+  </div>
+</header>
+
+<main class="app-wrap">
+  <div class="core-grid">
+    <section class="stage-col" aria-label="3D Physics Comparison Viewport">
+      <div class="scene-bar">
+        <div class="fam-tabs" id="familyTabs" role="group" aria-label="Experiment family filter"></div>
+        <div class="scene-nav">
+          <button type="button" id="prevBtn" aria-label="Previous scene" title="Previous scene">‹</button>
+          <select id="sceneSelect" aria-label="Select scene"></select>
+          <button type="button" id="nextBtn" aria-label="Next scene" title="Next scene">›</button>
+          <button type="button" id="shuffleBtn" title="Random scene in current filter">Shuffle</button>
+          <span class="scene-count mono" id="sceneCount">0 / 0</span>
+        </div>
+      </div>
+
+      <div class="viewport-card">
+        <div class="pane-titles">
+          <div class="pane-head">
+            <span class="pane-label">Prediction <span class="badge badge-pred" id="paneModeBadge">Learned ID</span></span>
+            <span class="mono" id="paneLiveErr" style="font-size:11.5px">0.0 mm</span>
+          </div>
+          <div class="pane-head">
+            <span class="pane-label">Reference Simulation <span class="badge">Known properties</span></span>
+            <span class="legend-inline"><span><i class="dot dot-a"></i>Body A</span><span><i class="dot dot-b"></i>Body B</span></span>
+          </div>
+        </div>
+        <div id="arenaHost" class="arena-host" role="region" aria-label="Synchronized side-by-side 3D viewports"></div>
+        <div class="transport">
+          <div class="transport-grp">
+            <button type="button" id="playBtn" class="play-btn" aria-label="Play or pause simulation">Pause</button>
+            <button type="button" id="replayBtn" title="Restart from t = 0">Replay</button>
+            <button type="button" id="loopBtn" aria-pressed="true" title="Toggle continuous gentle loop">Loop</button>
+          </div>
+          <div class="scrub-wrap">
+            <input type="range" id="timeScrub" min="0" max="2" step="0.005" value="0" aria-label="Simulation timeline scrubber">
+            <span class="time-txt mono" id="timeReadout">0.00 / 2.00 s</span>
+          </div>
+          <div class="speed-grp" id="speedBtns" role="group" aria-label="Playback speed">
+            <button type="button" data-speed="0.25">0.25×</button>
+            <button type="button" data-speed="0.5" aria-pressed="true">0.5×</button>
+            <button type="button" data-speed="1">1×</button>
+            <button type="button" data-speed="1.5">1.5×</button>
+            <button type="button" data-speed="2">2×</button>
+          </div>
+          <div class="cam-grp" role="group" aria-label="Camera presets">
+            <span class="cam-label">Cam</span>
+            <button type="button" data-view="top">Top</button>
+            <button type="button" data-view="side">Side</button>
+            <button type="button" data-view="reset">Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="telemetry-row">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Mean Center Error vs Time</span>
+            <div class="err-stats">
+              <span>Now <b id="errNow" class="teal">0.0 mm</b></span>
+              <span>End <b id="errEnd">0.0 mm</b></span>
+              <span class="muted">Alt End <b id="errAltEnd" class="orange">0.0 mm</b></span>
+            </div>
+          </div>
+          <svg id="errChart" class="err-svg" viewBox="0 0 380 68" preserveAspectRatio="none" role="img" aria-label="Position error in millimeters over two seconds"></svg>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Live Kinematics (Ref / Forecast)</span>
+            <span class="dim mono" id="kinFrameTxt">f 0/60</span>
+          </div>
+          <table class="kin-table" aria-label="Live velocity, height, and center error for bodies A and B">
+            <thead>
+              <tr><th>Body</th><th>Speed (m/s)</th><th>Height z (cm)</th><th>Err (mm)</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><i class="dot dot-a"></i>A</td>
+                <td id="velA">0.00 / 0.00</td>
+                <td id="zA">0.0 / 0.0</td>
+                <td id="eA" class="teal">0.0</td>
+              </tr>
+              <tr>
+                <td><i class="dot dot-b"></i>B</td>
+                <td id="velB">0.00 / 0.00</td>
+                <td id="zB">0.0 / 0.0</td>
+                <td id="eB" class="orange">0.0</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <aside class="panel-col" aria-label="Experiment Controls and Object Inspector">
+      <section class="card" aria-label="Forecast Parameter Model">
+        <div class="card-head">
+          <span class="card-title">Forecast Parameter Source</span>
+          <span class="dim" style="font-size:11px">Same MuJoCo solver</span>
+        </div>
+        <div class="seg-toggle" role="group" aria-label="Choose forecast parameter model">
+          <button type="button" id="modePredBtn" aria-pressed="true">
+            <span class="seg-main">Learned ID</span>
+            <span class="seg-sub" id="modePredSub">End — mm</span>
+          </button>
+          <button type="button" id="modePriorBtn" class="mode-prior" aria-pressed="false">
+            <span class="seg-main">Fixed Prior</span>
+            <span class="seg-sub" id="modePriorSub">0.29 kg · 0.35 · — mm</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="card" aria-label="Action Force Control">
+        <div class="force-head">
+          <span class="card-title">Applied Force on A (0–0.10 s)</span>
+          <span class="force-val mono" id="forceMag">— N</span>
+        </div>
+        <input type="range" id="actionSlider" class="force-slider" min="0" max="4" step="1" value="2" aria-label="Discrete force level">
+        <div class="force-ticks" id="forceTicks" role="group" aria-label="Select force level"></div>
+        <div class="vec-bar">
+          <div class="vec-meta">
+            <span class="mono" id="vecTxt">F = [0, 0, 0] N</span>
+            <span class="muted" id="dirTxt">Direction: —</span>
+          </div>
+          <svg id="dirSvg" class="vec-svg" viewBox="0 0 36 36" aria-hidden="true"></svg>
+        </div>
+      </section>
+
+      <section class="card" aria-label="Goal-directed B travel planner">
+        <div class="card-head">
+          <span class="card-title">Goal: Target B Travel</span>
+          <button type="button" id="goalPickBtn" style="padding:2px 7px;font-size:11px">Pick via Forecast</button>
+        </div>
+        <div class="goal-row">
+          <input type="range" id="goalSlider" min="0" max="100" step="1" value="30" aria-label="Desired Body B travel distance in centimeters">
+          <span class="mono orange" id="goalTargetTxt" style="min-width:52px;text-align:right;font-weight:700">30 cm</span>
+        </div>
+        <div class="goal-stats">
+          <div class="goal-cell"><span>Forecast B</span><strong id="goalFcst">—</strong></div>
+          <div class="goal-cell"><span>Actual B</span><strong id="goalReal">—</strong></div>
+          <div class="goal-cell"><span>Target Miss</span><strong id="goalMiss">—</strong></div>
+        </div>
+        <div class="goal-note" id="goalNote">Selects closest of 5 actions using only the active forecast track (no truth access).</div>
+      </section>
+
+      <section class="card" aria-label="Object Inspector and 1D Calibration Probe">
+        <div class="card-head">
+          <span class="card-title">Object Inspector (1D Probe)</span>
+          <button type="button" id="truthBtn" aria-pressed="false" style="padding:2px 7px;font-size:11px">Show values</button>
+        </div>
+        <div class="obj-grid" id="objGrid"></div>
+      </section>
+    </aside>
+  </div>
+
+  <section class="lower-section" aria-label="Quantitative Evaluation and Methodology">
+    <details class="quant-card" open>
+      <summary>
+        <span>Quantitative Evaluation · All 72 Precomputed Scenes (Learned ID vs Fixed Prior)</span>
+        <span class="muted" style="font-weight:500;font-size:11.5px">Click any family row to filter viewport ▾</span>
+      </summary>
+      <div class="quant-body">
+        <div class="kpi-grid" id="kpiGrid"></div>
+        <div class="fam-table-wrap">
+          <table class="fam-table" aria-label="Per-family mean final-frame center error comparison">
+            <thead>
+              <tr>
+                <th>Family</th>
+                <th>Interaction Regime</th>
+                <th class="num">Trials</th>
+                <th class="num">Learned MAE (mm)</th>
+                <th class="num">Prior MAE (mm)</th>
+                <th class="num">Reduction</th>
+                <th class="bar-cell">Learned vs Prior</th>
+              </tr>
+            </thead>
+            <tbody id="famTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+
+    <div class="info-grid">
+      <article class="info-card">
+        <h3>Learned System ID Pipeline</h3>
+        <p>Each body is probed independently on a standardized non-rotating <strong>1D linear slide rig</strong> using a known <strong>4.0 N</strong> horizontal pulse for <strong>0.10 s</strong> under gravity (9.81 m/s²). A regressor maps 13 noisy displacement samples (0–0.30 s) to estimated mass and Coulomb friction <code>[m, μ]</code>, which then parameterize the known <strong>MuJoCo 3.3.7</strong> rigid-body simulator.</p>
+      </article>
+      <article class="info-card">
+        <h3>Applications</h3>
+<p style="margin:6px 0 10px;font-size:12px;line-height:1.45;color:inherit;">Independent check (18 cm travel of B, 5 candidate pushes, 72 scenes; many targets unreachable): 97.2 mm mean miss learned vs 183.7 mm fixed. Both controllers share an action menu scaled by estimated A parameters, isolating forecast quality on that menu. Worst forecast: scene 69, middle force, 544 mm mean endpoint error (<a href="qa.json" style="color:inherit;text-decoration:underline;">qa.json</a>).</p>
+        <p>Demonstrates rapid pre-manipulation dynamics identification for unfamiliar objects without CAD mass properties: forecasting multi-body impacts, glancing deflections, lofted trajectories, tipping thresholds, ramp slides, and narrow gate passages, and selecting force strength to achieve a desired target displacement of Body B.</p>
+      </article>
+      <article class="info-card">
+        <h3>Scope &amp; Explicit Limitations</h3>
+        <p><strong>Precomputed simulation library only</strong> (72 scenes × 5 forces). Forecasts reuse the exact same MuJoCo solver, known initial poses, object geometries, static obstacles, and force vectors as reference truth. <strong>No raw vision perception</strong> and <strong>no real-world hardware validation</strong> are claimed; the 1D sliding fixture assumes isotropic rigid Coulomb friction and ignores rolling resistance or real contact unmodeled effects.</p>
+      </article>
+    </div>
+  </section>
+</main>
+
+<script src="three.min.js"></script>
+<script src="data.js"></script>
+<script src="render.js"></script>
+<script>
+(function(){
+  'use strict';
+
+  const FAMILY_ORDER = ['impact','glance','loft','tip','ramp','gate'];
+  const FAMILY_META = {
+    impact:{label:'Impact',desc:'Horizontal push colliding into B'},
+    glance:{label:'Glance',desc:'Off-center angled deflection'},
+    loft:{label:'Loft',desc:'Diagonal upward launch near B'},
+    tip:{label:'Tip',desc:'High push on top-heavy block'},
+    ramp:{label:'Ramp',desc:'Slide down tilted wedge into target'},
+    gate:{label:'Gate',desc:'Push through narrow pair of posts'}
+  };
+  const G = 9.81;
+  const CALIB_F = 4.0;
+  const CALIB_TP = 0.10;
+  const CALIB_DT = 0.025;
+  const PRIOR = [0.29, 0.35];
+
+  const host = document.getElementById('arenaHost');
+  const LAB = window.LAB3;
+  if(!LAB || !Array.isArray(LAB.scenes) || !LAB.scenes.length){
+    host.innerHTML = '<div class="arena-fallback">Missing <code>window.LAB3</code> data from <code>data.js</code>. Generate the precomputed library before opening this page.</div>';
+    return;
+  }
+
+  const state = {
+    family: 'all',
+    filtered: LAB.scenes.slice(),
+    sceneIdx: 0,
+    actionIdx: 2,
+    mode: 'pred',
+    t: 0,
+    duration: 2.0,
+    playing: true,
+    loop: true,
+    speed: 0.5,
+    holdRem: 0,
+    revealTruth: false,
+    goalCm: 18,
+    lastTs: 0,
+    predSeries: [],
+    priorSeries: [],
+    maxErrMm: 10
+  };
+
+  let arena = null;
+  try {
+    if(typeof window.createArena === 'function'){
+      arena = window.createArena(host);
+    } else {
+      host.innerHTML = '<div class="arena-fallback"><code>window.createArena</code> was not found in <code>render.js</code>.</div>';
+    }
+  } catch (err) {
+    host.innerHTML = '<div class="arena-fallback">3D renderer failed to initialize: ' + String(err.message || err) + '</div>';
+  }
+
+  const els = {
+    topKpi: document.getElementById('topKpi'),
+    familyTabs: document.getElementById('familyTabs'),
+    sceneSelect: document.getElementById('sceneSelect'),
+    prevBtn: document.getElementById('prevBtn'),
+    nextBtn: document.getElementById('nextBtn'),
+    shuffleBtn: document.getElementById('shuffleBtn'),
+    sceneCount: document.getElementById('sceneCount'),
+    paneModeBadge: document.getElementById('paneModeBadge'),
+    paneLiveErr: document.getElementById('paneLiveErr'),
+    playBtn: document.getElementById('playBtn'),
+    replayBtn: document.getElementById('replayBtn'),
+    loopBtn: document.getElementById('loopBtn'),
+    timeScrub: document.getElementById('timeScrub'),
+    timeReadout: document.getElementById('timeReadout'),
+    speedBtns: document.getElementById('speedBtns'),
+    errNow: document.getElementById('errNow'),
+    errEnd: document.getElementById('errEnd'),
+    errAltEnd: document.getElementById('errAltEnd'),
+    errChart: document.getElementById('errChart'),
+    kinFrameTxt: document.getElementById('kinFrameTxt'),
+    velA: document.getElementById('velA'),
+    velB: document.getElementById('velB'),
+    zA: document.getElementById('zA'),
+    zB: document.getElementById('zB'),
+    eA: document.getElementById('eA'),
+    eB: document.getElementById('eB'),
+    modePredBtn: document.getElementById('modePredBtn'),
+    modePriorBtn: document.getElementById('modePriorBtn'),
+    modePredSub: document.getElementById('modePredSub'),
+    modePriorSub: document.getElementById('modePriorSub'),
+    forceMag: document.getElementById('forceMag'),
+    actionSlider: document.getElementById('actionSlider'),
+    forceTicks: document.getElementById('forceTicks'),
+    vecTxt: document.getElementById('vecTxt'),
+    dirTxt: document.getElementById('dirTxt'),
+    dirSvg: document.getElementById('dirSvg'),
+    goalSlider: document.getElementById('goalSlider'),
+    goalTargetTxt: document.getElementById('goalTargetTxt'),
+    goalPickBtn: document.getElementById('goalPickBtn'),
+    goalFcst: document.getElementById('goalFcst'),
+    goalReal: document.getElementById('goalReal'),
+    goalMiss: document.getElementById('goalMiss'),
+    goalNote: document.getElementById('goalNote'),
+    truthBtn: document.getElementById('truthBtn'),
+    objGrid: document.getElementById('objGrid'),
+    kpiGrid: document.getElementById('kpiGrid'),
+    famTableBody: document.getElementById('famTableBody')
+  };
+
+  function clamp(v, lo, hi){ return v < lo ? lo : v > hi ? hi : v; }
+  function curScene(){ return state.filtered[state.sceneIdx] || LAB.scenes[0]; }
+  function curAction(){
+    const s = curScene();
+    return s.actions[clamp(state.actionIdx, 0, s.actions.length - 1)];
+  }
+  function getObj(scene, name, fallbackIdx){
+    return scene.objects.find(o => o.name === name) || scene.objects[fallbackIdx];
+  }
+
+  function frameErr(mTrack, rTrack, idx){
+    const m = mTrack[idx], r = rTrack[idx];
+    const a = Math.hypot(m[0]-r[0], m[1]-r[1], m[2]-r[2]) * 1000;
+    const b = Math.hypot(m[7]-r[7], m[8]-r[8], m[9]-r[9]) * 1000;
+    return {a, b, mean: 0.5 * (a + b)};
+  }
+
+  function sampleTrack(track, t){
+    const n = track.length;
+    const u = clamp(t * 30, 0, n - 1);
+    const i0 = Math.min(Math.floor(u), n - 1);
+    const i1 = Math.min(i0 + 1, n - 1);
+    const f = u - i0;
+    const r0 = track[i0], r1 = track[i1];
+    const lerp = (idx) => r0[idx] + (r1[idx] - r0[idx]) * f;
+    const speedAt = (k, off) => {
+      if(n < 2) return 0;
+      const a = k === 0 ? track[0] : track[k - 1];
+      const b = k === n - 1 ? track[n - 1] : track[k + 1];
+      const dt = (k === 0 || k === n - 1) ? (1/30) : (2/30);
+      return Math.hypot(b[off]-a[off], b[off+1]-a[off+1], b[off+2]-a[off+2]) / dt;
+    };
+    const vA = speedAt(i0, 0) * (1 - f) + speedAt(i1, 0) * f;
+    const vB = speedAt(i0, 7) * (1 - f) + speedAt(i1, 7) * f;
+    return {
+      frame: Math.round(u),
+      ax: lerp(0), ay: lerp(1), az: lerp(2),
+      bx: lerp(7), by: lerp(8), bz: lerp(9),
+      vA, vB
+    };
+  }
+
+  function bTravelCm(track){
+    const a = track[0], b = track[track.length - 1];
+    return Math.hypot(b[7]-a[7], b[8]-a[8], b[9]-a[9]) * 100;
+  }
+
+  function slideDispMeters(m, mu, t){
+    const a1 = Math.max(0, CALIB_F / m - mu * G);
+    if(t <= CALIB_TP) return 0.5 * a1 * t * t;
+    const x1 = 0.5 * a1 * CALIB_TP * CALIB_TP;
+    const v1 = a1 * CALIB_TP;
+    const dec = mu * G;
+    const dt = dec > 1e-9 ? Math.min(t - CALIB_TP, v1 / dec) : (t - CALIB_TP);
+    return x1 + v1 * dt - 0.5 * dec * dt * dt;
+  }
+
+  function buildFamilyTabs(){
+    const counts = {all: LAB.scenes.length};
+    for(const s of LAB.scenes) counts[s.family] = (counts[s.family] || 0) + 1;
+    const items = [['all','All']].concat(FAMILY_ORDER.map(k => [k, FAMILY_META[k].label]));
+    els.familyTabs.innerHTML = items.map(([k,lbl]) =>
+      `<button type="button" data-fam="${k}" aria-pressed="${k===state.family}">${lbl} <span class="dim mono">${counts[k]||0}</span></button>`
+    ).join('');
+  }
+
+  function populateSceneSelect(){
+    els.sceneSelect.innerHTML = state.filtered.map((s, idx) =>
+      `<option value="${idx}">#${String(s.id).padStart(2,'0')} · ${s.family} · ${s.title}</option>`
+    ).join('');
+    els.sceneSelect.value = String(state.sceneIdx);
+    els.sceneCount.textContent = `${state.sceneIdx + 1} / ${state.filtered.length}`;
+  }
+
+  function setFamily(fam, keepSceneId){
+    state.family = fam;
+    state.filtered = fam === 'all' ? LAB.scenes.slice() : LAB.scenes.filter(s => s.family === fam);
+    if(!state.filtered.length) state.filtered = LAB.scenes.slice();
+    let idx = 0;
+    if(keepSceneId != null){
+      const found = state.filtered.findIndex(s => s.id === keepSceneId);
+      if(found >= 0) idx = found;
+    }
+    state.sceneIdx = idx;
+    els.familyTabs.querySelectorAll('button').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.fam === fam));
+    });
+    populateSceneSelect();
+    selectScene(state.sceneIdx, true);
+  }
+
+  function selectScene(idx, resetToMiddleAction){
+    state.sceneIdx = (idx + state.filtered.length) % state.filtered.length;
+    els.sceneSelect.value = String(state.sceneIdx);
+    els.sceneCount.textContent = `${state.sceneIdx + 1} / ${state.filtered.length}`;
+    const scene = curScene();
+    if(resetToMiddleAction){
+      state.actionIdx = Math.floor(scene.actions.length / 2);
+    } else {
+      state.actionIdx = clamp(state.actionIdx, 0, scene.actions.length - 1);
+    }
+    state.t = 0;
+    state.holdRem = 0;
+    renderActionTicks(scene);
+    configureGoalRange(scene);
+    renderInspector(scene);
+    loadSelection();
+  }
+
+  function renderActionTicks(scene){
+    els.actionSlider.max = String(scene.actions.length - 1);
+    els.actionSlider.value = String(state.actionIdx);
+    els.forceTicks.innerHTML = scene.actions.map((a, i) =>
+      `<button type="button" data-aidx="${i}" aria-pressed="${i===state.actionIdx}">${a.force.toFixed(1)}N</button>`
+    ).join('');
+  }
+
+  function configureGoalRange(scene){
+    let maxCm = 30;
+    for(const a of scene.actions){
+      maxCm = Math.max(maxCm, bTravelCm(a.pred), bTravelCm(a.prior));
+    }
+    const ceilCm = Math.max(20, Math.ceil(maxCm / 5) * 5);
+    els.goalSlider.max = String(ceilCm);
+    const curFcst = Math.round(bTravelCm(curAction()[state.mode]));
+    state.goalCm = clamp(state.goalCm, 0, ceilCm);
+    els.goalSlider.value = String(state.goalCm);
+    els.goalTargetTxt.textContent = `${state.goalCm} cm`;
+  }
+
+  function updateGoalReadout(){
+    const act = curAction();
+    const fcst = bTravelCm(act[state.mode]);
+    const real = bTravelCm(act.real);
+    const miss = Math.abs(real - state.goalCm);
+    els.goalTargetTxt.textContent = `${state.goalCm} cm`;
+    els.goalFcst.textContent = `${fcst.toFixed(1)} cm`;
+    els.goalReal.textContent = `${real.toFixed(1)} cm`;
+    els.goalMiss.textContent = `${miss.toFixed(1)} cm`;
+    els.goalMiss.className = miss <= 6 ? 'teal' : (miss <= 16 ? 'orange' : '');
+    const modeLabel = state.mode === 'pred' ? 'Learned ID (pred)' : 'Fixed Prior (prior)';
+    els.goalNote.textContent = `Active action #${state.actionIdx+1} (${act.force.toFixed(1)} N) · Selector reads ${modeLabel} track only.`;
+  }
+
+  function pickActionForGoal(){
+    const scene = curScene();
+    const modeKey = state.mode;
+    let bestIdx = 0, bestDiff = Infinity;
+    scene.actions.forEach((a, i) => {
+      const d = Math.abs(bTravelCm(a[modeKey]) - state.goalCm);
+      if(d < bestDiff){ bestDiff = d; bestIdx = i; }
+    });
+    if(bestIdx !== state.actionIdx){
+      state.actionIdx = bestIdx;
+      state.t = 0;
+      state.holdRem = 0;
+      loadSelection();
+    } else {
+      updateGoalReadout();
+    }
+  }
+
+  function describeVector(v){
+    const [fx, fy, fz] = v;
+    const fh = Math.hypot(fx, fy);
+    const az = Math.atan2(fy, fx) * 180 / Math.PI;
+    const el = Math.atan2(fz, fh) * 180 / Math.PI;
+    const dirX = Math.abs(fx) > 0.15 ? (fx > 0 ? '+X' : '-X') : '';
+    const dirY = Math.abs(fy) > 0.15 ? (fy > 0 ? '+Y' : '-Y') : '';
+    const xy = (dirX && dirY) ? `${dirX}/${dirY}` : (dirX || dirY || 'vertical');
+    const pitch = Math.abs(el) < 2 ? 'flat' : (el > 0 ? `up +${el.toFixed(0)}°` : `down ${el.toFixed(0)}°`);
+    return {
+      text: `${xy} · az ${az>=0?'+':''}${az.toFixed(0)}° · ${pitch}`,
+      azRad: Math.atan2(fy, fx),
+      elDeg: el
+    };
+  }
+
+  function renderDirectionSvg(v){
+    const info = describeVector(v);
+    const cx = 15, cy = 18, r = 10;
+    const ex = cx + Math.cos(info.azRad) * r;
+    const ey = cy - Math.sin(info.azRad) * r;
+    const elH = clamp(info.elDeg / 60, -1, 1) * 11;
+    els.dirSvg.innerHTML =
+      `<circle cx="${cx}" cy="${cy}" r="${r+2}" fill="none" stroke="#2c3e4c" stroke-width="1"/>` +
+      `<line x1="${cx-r-2}" y1="${cy}" x2="${cx+r+2}" y2="${cy}" stroke="#22323f" stroke-width="1"/>` +
+      `<line x1="${cx}" y1="${cy-r-2}" x2="${cx}" y2="${cy+r+2}" stroke="#22323f" stroke-width="1"/>` +
+      `<line x1="${cx}" y1="${cy}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="#47e0c1" stroke-width="2" stroke-linecap="round"/>` +
+      `<circle cx="${ex.toFixed(1)}" cy="${ey.toFixed(1)}" r="2" fill="#47e0c1"/>` +
+      `<rect x="30" y="6" width="4" height="24" rx="1" fill="#17222c" stroke="#2c3e4c" stroke-width="0.8"/>` +
+      `<line x1="29" y1="18" x2="35" y2="18" stroke="#4a6375" stroke-width="1"/>` +
+      `<rect x="30.5" y="${(elH >= 0 ? 18 - elH : 18).toFixed(1)}" width="3" height="${Math.max(1.5, Math.abs(elH)).toFixed(1)}" fill="#ffac54"/>`;
+    return info.text;
+  }
+
+  function renderSparkline(obj, color){
+    const obs = obj.obs || [];
+    const W = 150, H = 56, padL = 22, padR = 5, padT = 5, padB = 13;
+    const pw = W - padL - padR, ph = H - padT - padB;
+    const tMax = 0.30;
+    const estCurve = [], trueCurve = [];
+    let yMax = 0.02;
+    for(let i = 0; i <= 24; i++){
+      const t = (i / 24) * tMax;
+      const ye = slideDispMeters(obj.est[0], obj.est[1], t);
+      const yt = slideDispMeters(obj.truth[0], obj.truth[1], t);
+      estCurve.push([t, ye]);
+      trueCurve.push([t, yt]);
+      yMax = Math.max(yMax, ye, state.revealTruth ? yt : 0);
+    }
+    for(const v of obs) yMax = Math.max(yMax, v);
+    yMax *= 1.12;
+    const sx = (t) => padL + (t / tMax) * pw;
+    const sy = (y) => padT + ph - (clamp(y, 0, yMax) / yMax) * ph;
+    const pulseX = sx(CALIB_TP) - padL;
+    const estPts = estCurve.map(([t,y]) => `${sx(t).toFixed(1)},${sy(y).toFixed(1)}`).join(' ');
+    const truePts = trueCurve.map(([t,y]) => `${sx(t).toFixed(1)},${sy(y).toFixed(1)}`).join(' ');
+    const dots = obs.map((v, k) =>
+      `<circle cx="${sx(k * CALIB_DT).toFixed(1)}" cy="${sy(v).toFixed(1)}" r="1.7" fill="${color}" opacity="0.9"/>`
+    ).join('');
+    return `<svg class="spark-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Body ${obj.name} 1D calibration slide displacement versus time">
+      <rect x="${padL}" y="${padT}" width="${pulseX.toFixed(1)}" height="${ph}" fill="${color}" opacity="0.12"/>
+      <line x1="${sx(CALIB_TP).toFixed(1)}" y1="${padT}" x2="${sx(CALIB_TP).toFixed(1)}" y2="${padT+ph}" stroke="${color}" stroke-dasharray="2,2" stroke-width="0.8" opacity="0.6"/>
+      <line x1="${padL}" y1="${padT+ph}" x2="${W-padR}" y2="${padT+ph}" stroke="#2c3e4c" stroke-width="0.8"/>
+      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT+ph}" stroke="#2c3e4c" stroke-width="0.8"/>
+      <text x="${padL+2}" y="${padT+8}" fill="${color}" font-size="6.8" font-family="monospace">4N 0-.1s</text>
+      <text x="${padL-2}" y="${padT+6}" text-anchor="end" fill="#6f8699" font-size="6.5" font-family="monospace">${(yMax*100).toFixed(0)}c</text>
+      <text x="${padL-2}" y="${padT+ph}" text-anchor="end" fill="#6f8699" font-size="6.5" font-family="monospace">0</text>
+      <text x="${padL}" y="${H-2}" fill="#6f8699" font-size="6.5" font-family="monospace">0s</text>
+      <text x="${W-padR}" y="${H-2}" text-anchor="end" fill="#6f8699" font-size="6.5" font-family="monospace">0.30s</text>
+      ${state.revealTruth ? `<polyline fill="none" stroke="#edf3f7" stroke-width="1" stroke-dasharray="2.5,2" points="${truePts}" opacity="0.75"/>` : ''}
+      <polyline fill="none" stroke="${color}" stroke-width="1.35" points="${estPts}"/>
+      ${dots}
+    </svg>`;
+  }
+
+  function renderInspector(scene){
+    const bodies = [
+      {obj: getObj(scene,'A',0), color:'#47e0c1', cls:'dot-a'},
+      {obj: getObj(scene,'B',1), color:'#ffac54', cls:'dot-b'}
+    ];
+    els.objGrid.innerHTML = bodies.map(({obj, color, cls}) => {
+      const dmG = (obj.est[0] - obj.truth[0]) * 1000;
+      const dMu = obj.est[1] - obj.truth[1];
+      const dims = obj.size.map(v => (v * 100).toFixed(1)).join('×') + ' cm';
+      return `<div class="obj-box">
+        <div class="obj-top">
+          <span class="obj-name"><i class="dot ${cls}"></i>Body ${obj.name}</span>
+          <span class="obj-shape">${obj.shape}</span>
+        </div>
+        <div class="obj-dims">${dims}</div>
+        <div class="param-row"><span>Est m</span><strong class="mono">${obj.est[0].toFixed(3)} kg</strong></div>
+        <div class="param-row"><span>Est μ</span><strong class="mono">${obj.est[1].toFixed(3)}</strong></div>
+        <div class="truth-block" ${state.revealTruth ? '' : 'hidden'}>
+          <div class="param-row"><span>True m</span><strong class="mono">${obj.truth[0].toFixed(3)} kg <span class="dim">(${dmG>=0?'+':''}${dmG.toFixed(0)}g)</span></strong></div>
+          <div class="param-row"><span>True μ</span><strong class="mono">${obj.truth[1].toFixed(3)} <span class="dim">(${dMu>=0?'+':''}${dMu.toFixed(3)})</span></strong></div>
+        </div>
+        <div class="spark-wrap">
+          <div class="spark-label"><span>Slide x(t) · 13 pts</span><span>4N pulse</span></div>
+          ${renderSparkline(obj, color)}
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function buildErrorChart(action){
+    const n = action.real.length;
+    state.predSeries = new Array(n);
+    state.priorSeries = new Array(n);
+    let maxMm = 5;
+    for(let i = 0; i < n; i++){
+      const ep = frameErr(action.pred, action.real, i).mean;
+      const er = frameErr(action.prior, action.real, i).mean;
+      state.predSeries[i] = ep;
+      state.priorSeries[i] = er;
+      if(ep > maxMm) maxMm = ep;
+      if(er > maxMm) maxMm = er;
+    }
+    state.maxErrMm = maxMm * 1.12;
+    const W = 380, H = 68, pL = 30, pR = 6, pT = 6, pB = 13;
+    const pw = W - pL - pR, ph = H - pT - pB;
+    const sx = (i) => pL + (i / (n - 1)) * pw;
+    const sy = (v) => pT + ph - (v / state.maxErrMm) * ph;
+    const activeSeries = state.mode === 'pred' ? state.predSeries : state.priorSeries;
+    const altSeries = state.mode === 'pred' ? state.priorSeries : state.predSeries;
+    const activeColor = state.mode === 'pred' ? '#47e0c1' : '#ffac54';
+    const altColor = state.mode === 'pred' ? '#ffac54' : '#47e0c1';
+    const ptsActive = activeSeries.map((v,i) => `${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(' ');
+    const ptsAlt = altSeries.map((v,i) => `${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(' ');
+    const areaActive = `${pL},${pT+ph} ${ptsActive} ${(W-pR).toFixed(1)},${pT+ph}`;
+    els.errChart.innerHTML =
+      `<line x1="${pL}" y1="${pT}" x2="${W-pR}" y2="${pT}" stroke="#1d2b36" stroke-width="1"/>` +
+      `<line x1="${pL}" y1="${(pT+ph/2).toFixed(1)}" x2="${W-pR}" y2="${(pT+ph/2).toFixed(1)}" stroke="#1d2b36" stroke-width="1"/>` +
+      `<line x1="${pL}" y1="${pT+ph}" x2="${W-pR}" y2="${pT+ph}" stroke="#2b3d4b" stroke-width="1"/>` +
+      `<text x="${pL-3}" y="${pT+6}" text-anchor="end" fill="#6f8699" font-size="8" font-family="monospace">${state.maxErrMm.toFixed(0)}</text>` +
+      `<text x="${pL-3}" y="${pT+ph}" text-anchor="end" fill="#6f8699" font-size="8" font-family="monospace">0</text>` +
+      `<text x="${pL}" y="${H-2}" fill="#6f8699" font-size="8" font-family="monospace">0.0s</text>` +
+      `<text x="${(pL+pw/2).toFixed(1)}" y="${H-2}" text-anchor="middle" fill="#6f8699" font-size="8" font-family="monospace">1.0s</text>` +
+      `<text x="${W-pR}" y="${H-2}" text-anchor="end" fill="#6f8699" font-size="8" font-family="monospace">${state.duration.toFixed(1)}s</text>` +
+      `<polygon points="${areaActive}" fill="${activeColor}" opacity="0.10"/>` +
+      `<polyline fill="none" stroke="${altColor}" stroke-width="1.2" stroke-dasharray="3,2.5" opacity="0.65" points="${ptsAlt}"/>` +
+      `<polyline fill="none" stroke="${activeColor}" stroke-width="1.8" points="${ptsActive}"/>` +
+      `<line id="errCursorLine" x1="${pL}" y1="${pT}" x2="${pL}" y2="${pT+ph}" stroke="#edf3f7" stroke-width="1" opacity="0.8"/>` +
+      `<circle id="errCursorDot" cx="${pL}" cy="${pT+ph}" r="3" fill="${activeColor}" stroke="#10171e" stroke-width="1"/>`;
+    const predEnd = state.predSeries[n - 1];
+    const priorEnd = state.priorSeries[n - 1];
+    els.modePredSub.textContent = `End ${predEnd.toFixed(1)} mm`;
+    els.modePriorSub.textContent = `0.29kg·0.35 · ${priorEnd.toFixed(1)} mm`;
+    els.errEnd.textContent = `${(state.mode === 'pred' ? predEnd : priorEnd).toFixed(1)} mm`;
+    els.errAltEnd.textContent = `${(state.mode === 'pred' ? priorEnd : predEnd).toFixed(1)} mm`;
+    els.errNow.className = state.mode === 'pred' ? 'teal' : 'orange';
+    els.errAltEnd.className = state.mode === 'pred' ? 'orange' : 'teal';
+  }
+
+  function updateFrameUI(t){
+    const action = curAction();
+    const mTrack = action[state.mode];
+    const rTrack = action.real;
+    const realS = sampleTrack(rTrack, t);
+    const modS = sampleTrack(mTrack, t);
+    const dA = Math.hypot(modS.ax-realS.ax, modS.ay-realS.ay, modS.az-realS.az) * 1000;
+    const dB = Math.hypot(modS.bx-realS.bx, modS.by-realS.by, modS.bz-realS.bz) * 1000;
+    const meanMm = 0.5 * (dA + dB);
+
+    els.timeScrub.value = t.toFixed(3);
+    els.timeReadout.textContent = `${t.toFixed(2)} / ${state.duration.toFixed(2)} s`;
+    els.kinFrameTxt.textContent = `f ${realS.frame}/${rTrack.length - 1}`;
+    els.errNow.textContent = `${meanMm.toFixed(1)} mm`;
+    els.paneLiveErr.textContent = `Err ${meanMm.toFixed(1)} mm`;
+    els.paneLiveErr.className = 'mono ' + (state.mode === 'pred' ? 'teal' : 'orange');
+
+    els.velA.textContent = `${realS.vA.toFixed(2)} / ${modS.vA.toFixed(2)}`;
+    els.velB.textContent = `${realS.vB.toFixed(2)} / ${modS.vB.toFixed(2)}`;
+    els.zA.textContent = `${(realS.az*100).toFixed(1)} / ${(modS.az*100).toFixed(1)}`;
+    els.zB.textContent = `${(realS.bz*100).toFixed(1)} / ${(modS.bz*100).toFixed(1)}`;
+    els.eA.textContent = dA.toFixed(1);
+    els.eB.textContent = dB.toFixed(1);
+
+    const line = document.getElementById('errCursorLine');
+    const dot = document.getElementById('errCursorDot');
+    if(line && dot){
+      const pL = 30, pw = 344, pT = 6, ph = 49;
+      const cx = pL + clamp(t / state.duration, 0, 1) * pw;
+      const cy = pT + ph - (clamp(meanMm, 0, state.maxErrMm) / state.maxErrMm) * ph;
+      line.setAttribute('x1', cx.toFixed(1));
+      line.setAttribute('x2', cx.toFixed(1));
+      dot.setAttribute('cx', cx.toFixed(1));
+      dot.setAttribute('cy', cy.toFixed(1));
+    }
+  }
+
+  function loadSelection(){
+    const scene = curScene();
+    const action = curAction();
+    state.duration = (action.real.length - 1) / 30;
+    els.timeScrub.max = state.duration.toFixed(3);
+    state.t = clamp(state.t, 0, state.duration);
+
+    els.actionSlider.value = String(state.actionIdx);
+    els.forceTicks.querySelectorAll('button').forEach((b, i) => {
+      b.setAttribute('aria-pressed', String(i === state.actionIdx));
+    });
+    els.forceMag.textContent = `${action.force.toFixed(2)} N`;
+    const v = action.vector;
+    els.vecTxt.textContent = `F = [${v[0].toFixed(2)}, ${v[1].toFixed(2)}, ${v[2].toFixed(2)}] N`;
+    els.dirTxt.textContent = renderDirectionSvg(v);
+
+    const isPred = state.mode === 'pred';
+    els.modePredBtn.setAttribute('aria-pressed', String(isPred));
+    els.modePriorBtn.setAttribute('aria-pressed', String(!isPred));
+    els.paneModeBadge.textContent = isPred ? 'Learned ID' : 'Fixed Prior';
+    els.paneModeBadge.className = 'badge ' + (isPred ? 'badge-pred' : 'badge-prior');
+
+    buildErrorChart(action);
+    updateGoalReadout();
+
+    if(arena){
+      arena.load(scene, action, state.mode);
+      arena.seek(state.t);
+    }
+    updateFrameUI(state.t);
+  }
+
+  function renderMetrics(){
+    const m = LAB.metrics;
+    const redPct = m.priorMm > 0 ? ((1 - m.maeMm / m.priorMm) * 100) : 0;
+    els.topKpi.innerHTML = `${LAB.scenes.length} scenes · ${m.n} trials · Learned <strong>${m.maeMm.toFixed(1)} mm</strong> vs Prior ${m.priorMm.toFixed(1)} mm`;
+
+    const kpis = [
+      {lbl:'Learned MAE', val:`${m.maeMm.toFixed(1)} mm`, sub:`${redPct.toFixed(1)}% below prior`, cls:'teal'},
+      {lbl:'Fixed Prior MAE', val:`${m.priorMm.toFixed(1)} mm`, sub:`[${PRIOR[0]} kg, ${PRIOR[1]}]`, cls:'orange'},
+      {lbl:'Mass ID MAE', val:`${m.massG.toFixed(1)} g`, sub:'Range 100–480 g', cls:''},
+      {lbl:'Friction ID MAE', val:m.friction.toFixed(3), sub:'Range 0.12–0.58', cls:''},
+      {lbl:'Eval Trials', val:String(m.n), sub:`${LAB.scenes.length} scenes × 5 forces`, cls:''},
+      {lbl:'1D Probe Train N', val:String(m.trainN), sub:'Isolated linear slide', cls:''}
+    ];
+    els.kpiGrid.innerHTML = kpis.map(k =>
+      `<div class="kpi-box"><div class="k-lbl">${k.lbl}</div><div class="k-val ${k.cls}">${k.val}</div><div class="k-sub">${k.sub}</div></div>`
+    ).join('');
+
+    let maxBar = m.priorMm;
+    for(const fk of FAMILY_ORDER){
+      const fm = m.families && m.families[fk];
+      if(fm) maxBar = Math.max(maxBar, fm.priorMm, fm.maeMm);
+    }
+    const barHtml = (pred, prior) => {
+      const pW = clamp((prior / maxBar) * 100, 1, 100).toFixed(1);
+      const lW = clamp((pred / maxBar) * 100, 1, 100).toFixed(1);
+      return `<div class="bar-track" title="Learned ${pred.toFixed(1)} mm vs Prior ${prior.toFixed(1)} mm"><div class="bar-prior" style="width:${pW}%"></div><div class="bar-pred" style="width:${lW}%"></div></div>`;
+    };
+
+    const rows = FAMILY_ORDER.map(fk => {
+      const fm = m.families && m.families[fk];
+      if(!fm) return '';
+      const pct = fm.priorMm > 0 ? ((1 - fm.maeMm / fm.priorMm) * 100) : 0;
+      return `<tr data-fam="${fk}" tabindex="0" title="Click to inspect ${FAMILY_META[fk].label} family">
+        <td><strong>${FAMILY_META[fk].label}</strong></td>
+        <td class="muted">${FAMILY_META[fk].desc}</td>
+        <td class="num">${fm.n}</td>
+        <td class="num teal">${fm.maeMm.toFixed(1)}</td>
+        <td class="num orange">${fm.priorMm.toFixed(1)}</td>
+        <td class="num">${pct>=0?'-':'+'}${Math.abs(pct).toFixed(1)}%</td>
+        <td class="bar-cell">${barHtml(fm.maeMm, fm.priorMm)}</td>
+      </tr>`;
+    }).join('');
+
+    const totalRow = `<tr class="total-row">
+      <td>Total / All</td>
+      <td class="muted">All 6 families combined (${LAB.scenes.length} scenes)</td>
+      <td class="num">${m.n}</td>
+      <td class="num teal">${m.maeMm.toFixed(1)}</td>
+      <td class="num orange">${m.priorMm.toFixed(1)}</td>
+      <td class="num">-${redPct.toFixed(1)}%</td>
+      <td class="bar-cell">${barHtml(m.maeMm, m.priorMm)}</td>
+    </tr>`;
+    els.famTableBody.innerHTML = rows + totalRow;
+  }
+
+  function syncPlayBtn(){
+    els.playBtn.textContent = state.playing ? 'Pause' : 'Play';
+    els.playBtn.setAttribute('aria-pressed', String(state.playing));
+  }
+
+  // Event bindings
+  els.familyTabs.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-fam]');
+    if(btn) setFamily(btn.dataset.fam, null);
+  });
+  els.sceneSelect.addEventListener('change', () => selectScene(Number(els.sceneSelect.value), true));
+  els.prevBtn.addEventListener('click', () => selectScene(state.sceneIdx - 1, true));
+  els.nextBtn.addEventListener('click', () => selectScene(state.sceneIdx + 1, true));
+  els.shuffleBtn.addEventListener('click', () => {
+    if(state.filtered.length < 2) return;
+    let r = state.sceneIdx;
+    while(r === state.sceneIdx) r = Math.floor(Math.random() * state.filtered.length);
+    selectScene(r, true);
+  });
+
+  els.playBtn.addEventListener('click', () => {
+    if(!state.playing && state.t >= state.duration - 1e-4) state.t = 0;
+    state.playing = !state.playing;
+    state.holdRem = 0;
+    syncPlayBtn();
+  });
+  els.replayBtn.addEventListener('click', () => {
+    state.t = 0;
+    state.holdRem = 0;
+    state.playing = true;
+    syncPlayBtn();
+    if(arena) arena.seek(0);
+    updateFrameUI(0);
+  });
+  els.loopBtn.addEventListener('click', () => {
+    state.loop = !state.loop;
+    els.loopBtn.setAttribute('aria-pressed', String(state.loop));
+  });
+  els.timeScrub.addEventListener('input', () => {
+    state.holdRem = 0;
+    state.t = clamp(parseFloat(els.timeScrub.value) || 0, 0, state.duration);
+    if(arena) arena.seek(state.t);
+    updateFrameUI(state.t);
+  });
+  els.speedBtns.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-speed]');
+    if(!btn) return;
+    state.speed = parseFloat(btn.dataset.speed);
+    els.speedBtns.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+  });
+  document.querySelector('.cam-grp').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-view]');
+    if(btn && arena) arena.view(btn.dataset.view);
+  });
+
+  els.modePredBtn.addEventListener('click', () => {
+    if(state.mode === 'pred') return;
+    state.mode = 'pred';
+    loadSelection();
+  });
+  els.modePriorBtn.addEventListener('click', () => {
+    if(state.mode === 'prior') return;
+    state.mode = 'prior';
+    loadSelection();
+  });
+
+  els.actionSlider.addEventListener('input', () => {
+    const idx = parseInt(els.actionSlider.value, 10);
+    if(idx !== state.actionIdx){
+      state.actionIdx = idx;
+      state.t = 0;
+      state.holdRem = 0;
+      loadSelection();
+    }
+  });
+  els.forceTicks.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-aidx]');
+    if(!btn) return;
+    const idx = parseInt(btn.dataset.aidx, 10);
+    if(idx !== state.actionIdx){
+      state.actionIdx = idx;
+      state.t = 0;
+      state.holdRem = 0;
+      loadSelection();
+    }
+  });
+
+  els.goalSlider.addEventListener('input', () => {
+    state.goalCm = parseInt(els.goalSlider.value, 10) || 0;
+    pickActionForGoal();
+  });
+  els.goalPickBtn.addEventListener('click', pickActionForGoal);
+
+  els.truthBtn.addEventListener('click', () => {
+    state.revealTruth = !state.revealTruth;
+    els.truthBtn.setAttribute('aria-pressed', String(state.revealTruth));
+    els.truthBtn.textContent = state.revealTruth ? 'Hide True' : 'Show values';
+    renderInspector(curScene());
+  });
+
+  els.famTableBody.addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-fam]');
+    if(!tr) return;
+    setFamily(tr.dataset.fam, null);
+    window.scrollTo({top: 0, behavior: 'smooth'});
+  });
+  els.famTableBody.addEventListener('keydown', e => {
+    if(e.key === 'Enter' || e.key === ' '){
+      const tr = e.target.closest('tr[data-fam]');
+      if(tr){
+        e.preventDefault();
+        setFamily(tr.dataset.fam, null);
+        window.scrollTo({top: 0, behavior: 'smooth'});
+      }
+    }
+  });
+
+  window.addEventListener('keydown', e => {
+    const tag = (e.target && e.target.tagName) || '';
+    if(tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if(e.code === 'Space'){
+      e.preventDefault();
+      els.playBtn.click();
+    } else if(e.key === 'ArrowLeft'){
+      state.playing = false; syncPlayBtn();
+      state.t = clamp(state.t - 1/30, 0, state.duration);
+      if(arena) arena.seek(state.t);
+      updateFrameUI(state.t);
+    } else if(e.key === 'ArrowRight'){
+      state.playing = false; syncPlayBtn();
+      state.t = clamp(state.t + 1/30, 0, state.duration);
+      if(arena) arena.seek(state.t);
+      updateFrameUI(state.t);
+    }
+  });
+
+  let resizeQueued = false;
+  function queueResize(){
+    if(!arena || resizeQueued) return;
+    resizeQueued = true;
+    requestAnimationFrame(() => {
+      resizeQueued = false;
+      arena.resize();
+    });
+  }
+  window.addEventListener('resize', queueResize);
+  if(typeof ResizeObserver === 'function'){
+    new ResizeObserver(queueResize).observe(host);
+  }
+
+  function tick(ts){
+    if(!state.lastTs) state.lastTs = ts;
+    const dt = Math.min(0.08, (ts - state.lastTs) / 1000);
+    state.lastTs = ts;
+    if(state.playing){
+      if(state.holdRem > 0){
+        state.holdRem -= dt;
+        if(state.holdRem <= 0){
+          state.t = 0;
+          if(arena) arena.seek(0);
+          updateFrameUI(0);
+        }
+      } else {
+        state.t += dt * state.speed;
+        if(state.t >= state.duration){
+          state.t = state.duration;
+          if(state.loop){
+            state.holdRem = 0.65;
+          } else {
+            state.playing = false;
+            syncPlayBtn();
+          }
+        }
+        if(arena) arena.seek(state.t);
+        updateFrameUI(state.t);
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // Initialize
+  renderMetrics();
+  buildFamilyTabs();
+  setFamily('all', null);
+  syncPlayBtn();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

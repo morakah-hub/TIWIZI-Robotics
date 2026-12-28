@@ -1,0 +1,21 @@
+{
+ "moving_mass_g": 485,
+ "r200": {
+  "shoulder_hold_Nm": 0.63,
+  "elbow_hold_Nm": 0.45,
+  "hold_pct_12V_0.98Nm": 64,
+  "hold_pct_7.4V_0.49Nm": 129
+ },
+ "r250": {
+  "shoulder_hold_Nm": 0.85,
+  "elbow_hold_Nm": 0.47,
+  "hold_pct_12V_0.98Nm": 87,
+  "hold_pct_7.4V_0.49Nm": 173
+ },
+ "r270": {
+  "shoulder_hold_Nm": 0.95,
+  "elbow_hold_Nm": 0.47,
+  "hold_pct_12V_0.98Nm": 97,
+  "hold_pct_7.4V_0.49Nm": 194
+ }
+}
